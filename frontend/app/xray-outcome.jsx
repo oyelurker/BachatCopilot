@@ -21,7 +21,7 @@ export function Payment({id,analysis,record,t}) {
       setStatus(t("Recorded savings","दर्ज बचत") + " · " + money(result.saved_paise));
     } catch(err){setStatus(err.message)} finally {setBusy(false)}
   }
-  return <form className="panel" onSubmit={save}><label><strong>{t("What did you pay?","आपने कितना चुकाया?")}</strong>
+  return <form className="panel payment-card" onSubmit={save}><label><strong>{t("What did you pay?","आपने कितना चुकाया?")}</strong>
     <input required name="paid" type="number" min="0" step=".01" placeholder="₹ 0.00"/></label>
     <button className="primary" disabled={busy}>{t("Save outcome","परिणाम सहेजें")}</button><span role="status">{status}</span></form>;
 }

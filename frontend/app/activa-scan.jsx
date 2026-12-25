@@ -107,82 +107,93 @@ export default function ActivaScan({ honda, onActive, record, locale, target, t 
   const speech = scan?.scripts?.[language]?.[tone];
   const replayAudio = scan?.mode === "live_replay" && language === "en-IN" && tone === "polite";
   return (
-    <section className="panel live-panel">
-      <h2>Activa scan</h2>
-      <p>Uploads are sent to Sarvam Document AI for extraction. Sarvam documents a 45-day default retention period.</p>
-      <div className="live-controls">
-        <input aria-label="Activa estimate PDF or photo" type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => setFile(event.target.files[0])} />
-        <button type="button" disabled={!file || pending || scan?.status === "processing"} onClick={() => submit(false)}>Scan estimate</button>
-        <button type="button" disabled={pending || scan?.status === "processing"} onClick={() => submit(true)}>Run Activa sample</button>
-        <button type="button" disabled={pending || scan?.status === "processing"} onClick={async () => {
-          setError("");
-          setInspect(null);
-          setAudioError(false);
-          setPending(true);
-          try { setScan(await read(await fetch("/api/activa-replay"))); }
-          catch (e) { setError(e.message); }
-          finally { setPending(false); }
-        }}>Watch live replay</button>
-      </div>
-      {error && <p role="alert">{error}</p>}
-      {scan?.status === "processing" && <p role="status">Reading and checking the estimate…</p>}
-      {scan?.status === "failed" && <p role="alert">{scan.message}</p>}
-      {scan?.mode && <p><strong>{{ live: "Live Sarvam scan", live_replay: "Replay of a live Sarvam scan", offline_fixture: "Offline fixture" }[scan.mode]}</strong></p>}
-      {scan?.status === "review" && (
-        <form onSubmit={review}>
-          <h3>Check the extracted amounts</h3>
-          <ul>{analysis.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
-          {!scan.document.incomplete && scan.document.lines.map((line) => (
-            <fieldset key={line.id}>
-              <legend>{line.id}</legend>
-              {scan.crops[line.id] && <img className="scan-crop" src={scan.crops[line.id]} alt="Highlighted printed amount" />}
-              <label>Charge<input name={line.id + "-name"} required maxLength={250} defaultValue={line.description ?? ""} /></label>
-              <label>Quantity<input name={line.id + "-qty"} required type="number" min="1" defaultValue={line.quantity ?? ""} /></label>
-              <label>Amount (₹)<input name={line.id + "-amount"} required type="number" min="0" step="0.01" defaultValue={line.line_paise == null ? "" : decimal(line.line_paise)} /></label>
-            </fieldset>
-          ))}
-          {!scan.document.incomplete && scan.document.lines.length > 0 && <>
-            {scan.crops.printed_total && <img className="scan-crop" src={scan.crops.printed_total} alt="Highlighted grand total" />}
-            <label>Printed total (₹)<input name="printed_total" required type="number" min="0" step="0.01" defaultValue={analysis.original_paise == null ? "" : decimal(analysis.original_paise)} /></label>
-            <button disabled={pending}>Confirm and recalculate</button>
-          </>}
-        </form>
-      )}
-      {scan?.status === "ready" && <>
-        <Comparison analysis={analysis} t={t}/>
-        <Payment key={id} id={scan.mode === "live_replay" ? "activa-service" : id} analysis={analysis} record={record} t={t}/>
-        {scan.document.lines.map((line, index) => {
-          const finding = analysis.findings[index];
-          const hasReference = finding.references.includes(honda.id);
-          const crop = scan.crops[line.id] || (scan.mode === "offline_fixture" && line.id === "grip" ? "/evidence/activa-grip-crop.png" : null);
-          return <div className="item" key={line.id}>
-            <div><strong>{line.description}</strong><small>{finding.reason}</small></div>
-            {crop || hasReference ? <button className="amount" type="button" aria-expanded={inspect === line.id} onClick={() => setInspect(inspect === line.id ? null : line.id)}>{money(line.line_paise)}</button> : <span>{money(line.line_paise)}</span>}
-            {inspect === line.id && <div className="evidence">
-              <h3>{t("The Tap · price evidence","द टैप · कीमत का प्रमाण")}</h3>
-              {crop && <img src={crop} alt="Highlighted quote amount" />}
-              {hasReference && <><a href={honda.source}>{money(honda.max_paise)} published MRP · Honda</a><small>Part {honda.part_number} · {honda.fitment}</small></>}
-            </div>}
-          </div>;
-        })}
-        <details><summary>{t("Translate explanations","स्पष्टीकरण का अनुवाद")}</summary><TranslateText text={scan.document.lines.map((line,i)=>line.description+": "+analysis.findings[i].reason).join("\n")} target={target||"en-IN"} t={t} original={false}/></details>
-        <h3>Counter-offer</h3>
+    <div className={scan?.status === "ready" ? "bento-grid live-workspace" : "live-workspace"}>
+      <section className="panel live-panel">
+        <h2>Activa scan</h2>
+        <p>Uploads are sent to Sarvam Document AI for extraction. Sarvam documents a 45-day default retention period.</p>
         <div className="live-controls">
-          {[["en-IN", "English"], ["hi-IN", "Hindi / Hinglish"]].map(([code, label]) => <button key={code} type="button" aria-pressed={language === code} onClick={() => { setLanguage(code); setAudioError(false); }}>{label}</button>)}
-          {["polite", "firm"].map((option) => <button type="button" key={option} aria-pressed={tone === option} onClick={() => { setTone(option); setAudioError(false); }}>{option === "polite" ? "Polite" : "Firm"}</button>)}
+          <input aria-label="Activa estimate PDF or photo" type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => setFile(event.target.files[0])} />
+          <button type="button" disabled={!file || pending || scan?.status === "processing"} onClick={() => submit(false)}>Scan estimate</button>
+          <button type="button" disabled={pending || scan?.status === "processing"} onClick={() => submit(true)}>Run Activa sample</button>
+          <button type="button" disabled={pending || scan?.status === "processing"} onClick={async () => {
+            setError("");
+            setInspect(null);
+            setAudioError(false);
+            setPending(true);
+            try { setScan(await read(await fetch("/api/activa-replay"))); }
+            catch (e) { setError(e.message); }
+            finally { setPending(false); }
+          }}>Watch live replay</button>
         </div>
-        <TranslateText key={id+language+tone} text={speech} source={language} target={target||language} t={t}/>
-        {language === "hi-IN" && <p lang="en-IN"><small>{scan.scripts["en-IN"][tone]}</small></p>}
-        {(scan.mode === "live" || replayAudio) && <audio key={id + language + tone} controls preload="none" aria-label={t("Bulbul counter-offer audio","बुलबुल काउंटर-ऑफ़र ऑडियो")}
-          src={replayAudio ? "/api/activa-replay/speech" : "/api/scans/" + id + "/speech?" + new URLSearchParams({ language, tone })}
-          onError={() => { setAudioError(true); refresh().catch(() => {}); }}
-          onLoadedData={() => refresh().catch(() => {})} onEnded={() => refresh().catch(() => {})} />}
-        {audioError && <p role="alert">Playback failed. The counter-offer text is available above.</p>}
+        {error && <p role="alert">{error}</p>}
+        {scan?.status === "processing" && <p role="status">Reading and checking the estimate…</p>}
+        {scan?.status === "failed" && <p role="alert">{scan.message}</p>}
+        {scan?.mode && <p><strong>{{ live: "Live Sarvam scan", live_replay: "Replay of a live Sarvam scan", offline_fixture: "Offline fixture" }[scan.mode]}</strong></p>}
+        {scan?.status === "review" && (
+          <form onSubmit={review}>
+            <h3>Check the extracted amounts</h3>
+            <ul>{analysis.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
+            {!scan.document.incomplete && scan.document.lines.map((line) => (
+              <fieldset key={line.id}>
+                <legend>{line.id}</legend>
+                {scan.crops[line.id] && <img className="scan-crop" src={scan.crops[line.id]} alt="Highlighted printed amount" />}
+                <label>Charge<input name={line.id + "-name"} required maxLength={250} defaultValue={line.description ?? ""} /></label>
+                <label>Quantity<input name={line.id + "-qty"} required type="number" min="1" defaultValue={line.quantity ?? ""} /></label>
+                <label>Amount (₹)<input name={line.id + "-amount"} required type="number" min="0" step="0.01" defaultValue={line.line_paise == null ? "" : decimal(line.line_paise)} /></label>
+              </fieldset>
+            ))}
+            {!scan.document.incomplete && scan.document.lines.length > 0 && <>
+              {scan.crops.printed_total && <img className="scan-crop" src={scan.crops.printed_total} alt="Highlighted grand total" />}
+              <label>Printed total (₹)<input name="printed_total" required type="number" min="0" step="0.01" defaultValue={analysis.original_paise == null ? "" : decimal(analysis.original_paise)} /></label>
+              <button disabled={pending}>Confirm and recalculate</button>
+            </>}
+          </form>
+        )}
+      </section>
+      {scan?.status === "ready" && <>
+        <div className="bento-stack scan-findings">
+          <Comparison analysis={analysis} t={t}/>
+          <section className="panel">
+            <h2>{t("Quote breakdown","अनुमान का विवरण")}</h2>
+            {scan.document.lines.map((line, index) => {
+              const finding = analysis.findings[index];
+              const hasReference = finding.references.includes(honda.id);
+              const crop = scan.crops[line.id] || (scan.mode === "offline_fixture" && line.id === "grip" ? "/evidence/activa-grip-crop.png" : null);
+              return <div className="item" key={line.id}>
+                <div><strong>{line.description}</strong><small>{finding.reason}</small></div>
+                {crop || hasReference ? <button className="amount" type="button" aria-expanded={inspect === line.id} onClick={() => setInspect(inspect === line.id ? null : line.id)}>{money(line.line_paise)}</button> : <span>{money(line.line_paise)}</span>}
+                {inspect === line.id && <div className="evidence">
+                  <h3>{t("The Tap · price evidence","द टैप · कीमत का प्रमाण")}</h3>
+                  {crop && <img src={crop} alt="Highlighted quote amount" />}
+                  {hasReference && <><a href={honda.source}>{money(honda.max_paise)} published MRP · Honda</a><small>Part {honda.part_number} · {honda.fitment}</small></>}
+                </div>}
+              </div>;
+            })}
+            <details><summary>{t("Translate explanations","स्पष्टीकरण का अनुवाद")}</summary><TranslateText text={scan.document.lines.map((line,i)=>line.description+": "+analysis.findings[i].reason).join("\n")} target={target||"en-IN"} t={t} original={false}/></details>
+          </section>
+        </div>
+        <div className="bento-stack scan-followup">
+          <section className="panel">
+            <h2>{t("Counter-offer","काउंटर-ऑफ़र")}</h2>
+            <div className="live-controls">
+              {[["en-IN", "English"], ["hi-IN", "Hindi / Hinglish"]].map(([code, label]) => <button key={code} type="button" aria-pressed={language === code} onClick={() => { setLanguage(code); setAudioError(false); }}>{label}</button>)}
+              {["polite", "firm"].map((option) => <button type="button" key={option} aria-pressed={tone === option} onClick={() => { setTone(option); setAudioError(false); }}>{option === "polite" ? "Polite" : "Firm"}</button>)}
+            </div>
+            <TranslateText key={id+language+tone} text={speech} source={language} target={target||language} t={t}/>
+            {language === "hi-IN" && <p lang="en-IN"><small>{scan.scripts["en-IN"][tone]}</small></p>}
+            {(scan.mode === "live" || replayAudio) && <audio key={id + language + tone} controls preload="none" aria-label={t("Bulbul counter-offer audio","बुलबुल काउंटर-ऑफ़र ऑडियो")}
+              src={replayAudio ? "/api/activa-replay/speech" : "/api/scans/" + id + "/speech?" + new URLSearchParams({ language, tone })}
+              onError={() => { setAudioError(true); refresh().catch(() => {}); }}
+              onLoadedData={() => refresh().catch(() => {})} onEnded={() => refresh().catch(() => {})} />}
+            {audioError && <p role="alert">Playback failed. The counter-offer text is available above.</p>}
+          </section>
+          <Payment key={id} id={scan.mode === "live_replay" ? "activa-service" : id} analysis={analysis} record={record} t={t}/>
+        </div>
       </>}
-      {scan?.trace && <details><summary>Under the Hood</summary>
+      {scan?.trace && <details className="panel scan-trace"><summary>Under the Hood</summary>
         <button type="button" onClick={() => refresh().catch((e) => setError(e.message))}>Refresh timings</button>
         <pre>{JSON.stringify(scan.trace, null, 2)}</pre>
       </details>}
-    </section>
+    </div>
   );
 }

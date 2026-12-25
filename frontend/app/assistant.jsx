@@ -90,10 +90,14 @@ export default function Assistant({personality,language,target,snapshot,summary,
   }
   const mark=(id,status)=>setItems(previous=>previous.map(item=>item.id===id?{...item,status}:item));
   const stats=brief?.result.stats||preview?.stats;
-  return <><h1>{t("Assistant","सहायक")}</h1><div className="assistant-grid"><div className="assistant-sidebar">
+  return <><h1>{t("Assistant","सहायक")}</h1><div className="bento-grid assistant-grid"><div className="bento-stack">
     <section className="card form-card"><h2>{t("Personality","व्यक्तित्व")}</h2><div className="persona-list">{Object.entries(personas).map(([name,[icon,description]])=><button type="button" className="persona" key={name} aria-pressed={personality===name} disabled={Boolean(busy)} onClick={()=>onPersonality(name)}><span className="iconbox violet"><Icon name={icon}/></span><span><strong>{name}</strong><small>{description}</small></span></button>)}</div></section>
     <section className="card briefing"><div className="card-heading"><span className="iconbox violet"><Icon name="spark"/></span><h2>{t("Daily briefing","दैनिक सार")}</h2></div>
-      <div className="stat-pills"><span className="pill blue">{t("₹ Left","₹ शेष")} · {money(summary.left)}</span><span className="pill violet">{t("Top Category","सबसे बड़ा खर्च")} · {stats?.top_category||"—"}</span><span className="pill green">{t("X-Ray Saved","एक्स-रे से बचत")} · {money(summary.saved)}</span></div>
+      <dl className="briefing-stats">
+        <div><dt>{t("Budget left","बजट शेष")}</dt><dd>{money(summary.left)}</dd></div>
+        <div><dt>{t("Top category","सबसे बड़ा खर्च")}</dt><dd>{stats?.top_category||"—"}</dd></div>
+        <div><dt>{t("X-Ray saved","एक्स-रे से बचत")}</dt><dd className="pill green">{money(summary.saved)}</dd></div>
+      </dl>
       {brief?<div aria-live="polite">{brief.result.heading&&<strong>{brief.result.heading}</strong>}<TranslateText text={brief.result.reply_text} source={brief.language} target={target||brief.language} t={t}/></div>:<p aria-live="polite">{preview?.reply_text||previewError||t("Loading briefing preview…","सार लोड हो रहा है…")}</p>}
       <p><button className="primary" disabled={Boolean(busy)} onClick={()=>request("briefing",async()=>{
         const result=await api("assistant/briefing?day="+localDay(),context);
@@ -101,7 +105,7 @@ export default function Assistant({personality,language,target,snapshot,summary,
       })}><Icon name="play" size={15}/>{busy==="briefing"?t("Preparing briefing…","सार बना रहे हैं…"):t("Play Daily Briefing","दैनिक सार सुनें")}</button></p>
       {brief&&<Speech key={brief.id} result={brief.result} language={brief.language} t={t} autoplay/>}
     </section>
-    </div><section className="card form-card assistant-chat"><h2>{t("Chat with","बात करें")} {personality}</h2>
+    </div><section className="card form-card assistant-chat"><div className="card-heading"><span className="iconbox blue"><Icon name="chat"/></span><h2>{t("Chat with","बात करें")} {personality}</h2></div>
       <p className="chat-reply">{t(personas[personality][2],personas[personality][3])}</p>
       <div className="prompt-chips">{["Shift ₹500 from Shopping to Food","Roast my spending","Switch to Hindi"].map(prompt=><button key={prompt} type="button" disabled={Boolean(busy)} onClick={()=>send(prompt)}>{prompt}</button>)}</div>
       <div className="chat-thread" aria-live="polite">{items.map(({id,question,answer,language,status})=>{
