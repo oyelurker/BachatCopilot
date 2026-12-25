@@ -1,2 +1,8 @@
 fastapi>=0.128,<1
 uvicorn>=0.40,<1
+sarvamai==0.1.52
+rapidfuzz>=3,<4
+python-multipart>=0.0.22,<1
+pypdf>=5,<7
+pypdfium2>=4,<6
+Pillow>=10,<13
