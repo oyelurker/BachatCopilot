@@ -1,0 +1,83 @@
+"use client";
+import {useEffect,useRef,useState} from "react";
+import {Icon} from "./ui";
+
+export default function Voice({purpose,onResult,t,disabled}){
+  const recording=useRef(null);
+  const alive=useRef(false);
+  const busy=useRef(false);
+  const [phase,setPhase]=useState("");
+  const [error,setError]=useState("");
+  useEffect(()=>{
+    alive.current=true;
+    return ()=>{
+      alive.current=false;
+      const active=recording.current;
+      recording.current=null;
+      if(active) active.stop();
+    };
+  },[]);
+  async function upload(file,format,sample=false){
+    busy.current=true;
+    setPhase("upload");setError("");
+    try{
+      const body=new FormData();
+      body.set("purpose",purpose);
+      if(sample) body.set("sample","true");
+      else body.set("file",file,"voice."+format);
+      const response=await fetch("/api/ledger/voice-log",{method:"POST",body});
+      const data=await response.json();
+      if(!response.ok) throw Error(typeof data.detail==="string"?data.detail:t("Voice input failed.","आवाज़ दर्ज नहीं हुई।"));
+      if(alive.current) onResult(data);
+    }catch(err){if(alive.current)setError(err.message)}
+    finally{busy.current=false;if(alive.current)setPhase("")}
+  }
+  async function start(){
+    if(busy.current) return;
+    if(recording.current){recording.current.stop();return}
+    setError("");
+    const mime=["audio/webm","audio/mp4"].find(type=>globalThis.MediaRecorder?.isTypeSupported(type));
+    if(!mime||!navigator.mediaDevices?.getUserMedia){
+      setError(t("Microphone recording is unavailable. Try the sample or type instead.","माइक उपलब्ध नहीं है। नमूना आज़माएँ या लिखें।"));return;
+    }
+    setPhase("permission");
+    let stream;
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      if(!alive.current){stream.getTracks().forEach(track=>track.stop());return}
+      const recorder=new MediaRecorder(stream,{mimeType:mime});
+      const parts=[];
+      recorder.ondataavailable=e=>{if(e.data.size) parts.push(e.data)};
+      function stop(){
+        if(recorder.state!=="inactive") recorder.stop();
+        stream.getTracks().forEach(track=>track.stop());
+        clearTimeout(timer);
+      }
+      recorder.onstop=()=>{
+        clearTimeout(timer);
+        stream.getTracks().forEach(track=>track.stop());
+        if(recording.current?.stop!==stop) return;
+        recording.current=null;
+        if(alive.current) upload(new Blob(parts,{type:mime}),mime.split("/")[1]);
+      };
+      recorder.onerror=()=>{
+        recording.current=null;stop();
+        if(alive.current){setPhase("");setError(t("Recording failed.","रिकॉर्डिंग विफल रही।"))}
+      };
+      recorder.start();
+      const timer=setTimeout(stop,20000);
+      recording.current={stop};
+      setPhase("recording");
+    }catch{
+      stream?.getTracks().forEach(track=>track.stop());
+      if(alive.current){setPhase("");setError(t("Microphone access failed. Try the sample or type instead.","माइक नहीं खुला। नमूना आज़माएँ या लिखें।"))}
+    }
+  }
+  return <div className="voice-input">
+    <div className="voice-buttons"><button type="button" disabled={disabled||phase==="permission"||phase==="upload"} onClick={start}>
+      <Icon name="mic"/>{phase==="recording"?t("Stop recording","रिकॉर्डिंग रोकें"):t("Record voice","आवाज़ रिकॉर्ड करें")}</button>
+      <button type="button" disabled={disabled||Boolean(phase)} onClick={()=>upload(null,null,true)}>{t("Try voice sample","आवाज़ का नमूना")}</button></div>
+    {phase&&<small role="status">{phase==="recording"?t("Recording · up to 20 seconds","रिकॉर्डिंग · अधिकतम 20 सेकंड"):phase==="upload"?t("Transcribing…","लिख रहे हैं…"):t("Waiting for microphone…","माइक की अनुमति चाहिए…")}</small>}
+    {error&&<p role="alert">{error}</p>}
+  </div>;
+}

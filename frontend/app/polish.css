@@ -1,0 +1,25 @@
+main,.top-inner{width:min(100%,64rem)}
+.assistant-grid,.dashboard-detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:16px;align-items:start}
+.dashboard-detail{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.persona-list{display:grid;gap:8px}
+button.persona{justify-content:flex-start;text-align:left;background:#fff;border:1px solid #dbe4ee;color:#17253c;padding:10px}
+button.persona[aria-pressed=true]{background:#eef3ff;border-color:#92ade9;color:#234baf}
+.persona strong,.persona small{display:block}
+.persona small{font-weight:400;font-size:12px;margin-top:3px}
+.stat-pills,.prompt-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.stat-pills .pill{font-size:11px}
+.prompt-chips button{border-radius:24px;background:#f6f8ff;color:#335a9a;min-height:33px;font-size:12px}
+.briefing .card-heading h2{margin:0}
+.chat-thread{max-height:620px;overflow-y:auto;padding-right:3px}
+.assistant-chat>.chat-reply{margin:12px 0}
+.translation{min-width:0}
+.translation p{white-space:pre-line;margin:6px 0}
+.translation select:not(.personality select){width:auto;max-width:100%;padding:4px 8px;font-size:12px}
+.translation small{display:block;margin:7px 0}
+.recurring-total{margin:-6px 0 12px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.recurring-total strong{font-size:24px;letter-spacing:-.035em}
+.form-card .upi-fields{margin-top:16px;border-top:1px solid #e5edf5}
+.upi-fields legend{color:#526782;font-size:13px;padding-right:6px}
+.upi-payment{display:flex;align-items:center;gap:12px;margin:0 0 10px;flex-wrap:wrap}
+.upi-payment img{display:block;border:1px solid #e0e6ec;border-radius:8px;image-rendering:pixelated}
+@media(max-width:740px){.assistant-grid,.dashboard-detail{grid-template-columns:1fr;gap:0}.chat-thread{max-height:480px}}

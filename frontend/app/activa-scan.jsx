@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Payment, Comparison } from "./xray-outcome";
+import { decimal, money as formatMoney } from "./ui";
+import { TranslateText } from "./translate";
 
-const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0 });
-const money = (paise) => paise == null ? "Unread" : currency.format(paise / 100);
+const money = (paise) => paise == null ? "Unread" : formatMoney(paise);
 
 async function read(response) {
   const data = await response.json();
@@ -14,10 +16,10 @@ async function read(response) {
 function paise(value) {
   if (!/^\d+(\.\d{1,2})?$/.test(value)) throw new Error("Enter rupees with up to two decimal places.");
   const [whole, decimal = ""] = value.split(".");
-  return Number(whole) * 100 + Number(decimal.padEnd(2, "0"));
+  return Number(whole + decimal.padEnd(2, "0"));
 }
 
-export default function ActivaScan({ honda, onActive }) {
+export default function ActivaScan({ honda, onActive, record, locale, target, t }) {
   const [file, setFile] = useState(null);
   const [scan, setScan] = useState(null);
   const [pending, setPending] = useState(false);
@@ -27,6 +29,7 @@ export default function ActivaScan({ honda, onActive }) {
   const [language, setLanguage] = useState("en-IN");
   const [audioError, setAudioError] = useState(false);
   const id = scan?.scan_id;
+  useEffect(() => setLanguage(locale), [locale]);
 
   useEffect(() => { onActive(Boolean(scan)); }, [scan, onActive]);
 
@@ -135,21 +138,19 @@ export default function ActivaScan({ honda, onActive }) {
               {scan.crops[line.id] && <img className="scan-crop" src={scan.crops[line.id]} alt="Highlighted printed amount" />}
               <label>Charge<input name={line.id + "-name"} required maxLength={250} defaultValue={line.description ?? ""} /></label>
               <label>Quantity<input name={line.id + "-qty"} required type="number" min="1" defaultValue={line.quantity ?? ""} /></label>
-              <label>Amount (₹)<input name={line.id + "-amount"} required type="number" min="0" step="0.01" defaultValue={line.line_paise == null ? "" : line.line_paise / 100} /></label>
+              <label>Amount (₹)<input name={line.id + "-amount"} required type="number" min="0" step="0.01" defaultValue={line.line_paise == null ? "" : decimal(line.line_paise)} /></label>
             </fieldset>
           ))}
           {!scan.document.incomplete && scan.document.lines.length > 0 && <>
             {scan.crops.printed_total && <img className="scan-crop" src={scan.crops.printed_total} alt="Highlighted grand total" />}
-            <label>Printed total (₹)<input name="printed_total" required type="number" min="0" step="0.01" defaultValue={analysis.original_paise == null ? "" : analysis.original_paise / 100} /></label>
+            <label>Printed total (₹)<input name="printed_total" required type="number" min="0" step="0.01" defaultValue={analysis.original_paise == null ? "" : decimal(analysis.original_paise)} /></label>
             <button disabled={pending}>Confirm and recalculate</button>
           </>}
         </form>
       )}
       {scan?.status === "ready" && <>
-        <section className="hero">
-          {analysis.estimate_reduction_percent > 0 && <h2>{analysis.estimate_reduction_percent}% off estimate</h2>}
-          <p>{money(analysis.original_paise)} → {money(analysis.proposed_paise)}</p>
-        </section>
+        <Comparison analysis={analysis} t={t}/>
+        <Payment key={id} id={scan.mode === "live_replay" ? "activa-service" : id} analysis={analysis} record={record} t={t}/>
         {scan.document.lines.map((line, index) => {
           const finding = analysis.findings[index];
           const hasReference = finding.references.includes(honda.id);
@@ -163,12 +164,13 @@ export default function ActivaScan({ honda, onActive }) {
             </div>}
           </div>;
         })}
+        <details><summary>{t("Translate explanations","स्पष्टीकरण का अनुवाद")}</summary><TranslateText text={scan.document.lines.map((line,i)=>line.description+": "+analysis.findings[i].reason).join("\n")} target={target||"en-IN"} t={t} original={false}/></details>
         <h3>Counter-offer</h3>
         <div className="live-controls">
           {[["en-IN", "English"], ["hi-IN", "Hindi / Hinglish"]].map(([code, label]) => <button key={code} type="button" aria-pressed={language === code} onClick={() => { setLanguage(code); setAudioError(false); }}>{label}</button>)}
           {["polite", "firm"].map((option) => <button type="button" key={option} aria-pressed={tone === option} onClick={() => { setTone(option); setAudioError(false); }}>{option === "polite" ? "Polite" : "Firm"}</button>)}
         </div>
-        <p lang={language}>{speech}</p>
+        <TranslateText key={id+language+tone} text={speech} source={language} target={target||language} t={t}/>
         {language === "hi-IN" && <p lang="en-IN"><small>{scan.scripts["en-IN"][tone]}</small></p>}
         {(scan.mode === "live" || replayAudio) && <audio key={id + language + tone} controls preload="none"
           src={replayAudio ? "/api/activa-replay/speech" : "/api/scans/" + id + "/speech?" + new URLSearchParams({ language, tone })}
