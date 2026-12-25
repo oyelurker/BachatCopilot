@@ -16,9 +16,11 @@ python -m bachatcopilot pg-agreement --apply-demo
 
 The engines use the standard library. Install the packages in `requirements-dev.txt` for tests and optional PDF regeneration. The CLI evaluates each example on its fixture date. Omitting `--apply-demo` keeps the original bill choices.
 
-For the browser preview, run `npm ci` and `npm run dev` from `frontend/`. The scaffold generates its demo data with the Python engines. The three entries are offline fixtures. On Day 2, Two-Wheeler Service gets the first fully live Sarvam path. AC Repair and Rent Agreement will use clearly labeled Sarvam replays with enabled **Run live** buttons after their outputs are captured. Speech playback is scheduled for the live integration.
+For the browser preview, run `npm ci` and `npm run dev` from `frontend/`. Next.js proxies API requests to `http://127.0.0.1:8000` by default. Set `BACHATCOPILOT_API_ORIGIN` for a different backend. The Activa panel supports upload, scan status, manual OCR review, evidence crops, English and Hindi/Hinglish scripts, Polite/Firm audio and the judge trace. AC and rent use their offline fixtures.
 
-To run the API, install `backend/requirements.txt`. From `backend/`, run `python -m uvicorn bachatcopilot.api:app`. The demo is available at `/api/demos/activa-service`.
+Install `backend/requirements.txt` for the API and the mocked integration tests. From `backend/`, run `python -m uvicorn bachatcopilot.api:app`. Set `SARVAM_API_KEY` in the server process for live scans. For example, use Uvicorn's `--env-file ../.env` option if `python-dotenv` is installed. With the key unset, the synthetic sample loads the labeled live replay if available, otherwise the offline fixture. Other uploads require a key.
+
+From `backend/`, run `python -m smoke_activa` to refresh the replay using only the checked-in synthetic PDF. It records extraction, OCR boxes, mapped lines, Prism probabilities, integer-paise results, verified scripts, and an English Polite Bulbul MP3. The browser exposes first-chunk and total stream timings in **Under the Hood**. Those are server timings.
 
 ## Files
 
