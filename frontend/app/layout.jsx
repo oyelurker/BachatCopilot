@@ -1,6 +1,9 @@
 import "./styles.css";
 import "./finance.css";
 import "./polish.css";
+import "./workspace.css";
+import "./sixpence.css";
+import "./money-river.css";
 
 export const metadata = {
   title: "BachatCopilot",

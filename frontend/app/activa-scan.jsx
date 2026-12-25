@@ -21,7 +21,7 @@ function paise(value) {
   return Number(whole + decimal.padEnd(2, "0"));
 }
 
-export default function ActivaScan({ honda, onActive, record, locale, target, t }) {
+export default function ActivaScan({ honda, onStart, showResult, record, locale, target, t, children }) {
   const [file, setFile] = useState(null);
   const [scan, setScan] = useState(null);
   const [pending, setPending] = useState(false);
@@ -32,8 +32,6 @@ export default function ActivaScan({ honda, onActive, record, locale, target, t 
   const [audioError, setAudioError] = useState(false);
   const id = scan?.scan_id;
   useEffect(() => setLanguage(locale), [locale]);
-
-  useEffect(() => { onActive(Boolean(scan)); }, [scan, onActive]);
 
   async function refresh() {
     if (id) setScan(await read(await request("/api/scans/" + id, { cache: "no-store" })));
@@ -58,6 +56,7 @@ export default function ActivaScan({ honda, onActive, record, locale, target, t 
   }, [id, scan?.status]);
 
   async function submit(sample) {
+    onStart();
     setPending(true);
     setError("");
     setScan(null);
@@ -108,16 +107,27 @@ export default function ActivaScan({ honda, onActive, record, locale, target, t 
   const analysis = scan?.analysis;
   const speech = scan?.scripts?.[language]?.[tone];
   const replayAudio = scan?.mode === "live_replay" && language === "en-IN" && tone === "polite";
+  const ready = showResult && scan?.status === "ready";
   return (
-    <div className={scan?.status === "ready" ? "bento-grid live-workspace" : "live-workspace"}>
+    <div className={ready ? "bento-grid live-workspace" : "live-workspace"}>
       <section className="panel live-panel">
-        <h2>Activa scan</h2>
-        <p>Uploads are sent to Sarvam Document AI for extraction. Sarvam documents a 45-day default retention period.</p>
+        <h2>{t("Upload a quote","अनुमान अपलोड करें")}</h2>
+        <p>{t("Use a photo or PDF of an Activa service estimate.","Activa सर्विस अनुमान की फ़ोटो या PDF चुनें।")}</p>
         <div className="live-controls">
           <input aria-label="Activa estimate PDF or photo" type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => setFile(event.target.files[0])} />
-          <button type="button" disabled={!file || pending || scan?.status === "processing"} onClick={() => submit(false)}>Scan estimate</button>
-          <button type="button" disabled={pending || scan?.status === "processing"} onClick={() => submit(true)}>Run Activa sample</button>
+          <button type="button" className="primary" disabled={!file || pending || scan?.status === "processing"} onClick={() => submit(false)}>{t("Check quote","अनुमान जाँचें")}</button>
+        </div>
+        <small>{t("Live uploads go to Sarvam Document AI, which documents a 45-day default retention period.","लाइव अपलोड Sarvam Document AI को भेजे जाते हैं। इसकी डिफ़ॉल्ट संग्रह अवधि 45 दिन है।")}</small>
+        <details className="bill-samples"><summary>{t("Try a sample","नमूना आज़माएँ")}</summary><div className="live-controls" onClick={event=>{
+          if (!event.target.closest("button")) return;
+          const picker=event.currentTarget.closest("details");
+          picker.open=false;
+          picker.querySelector("summary").focus();
+        }}>
+          <button type="button" disabled={pending || scan?.status === "processing"} onClick={() => submit(true)}>{t("Run Activa sample scan","Activa नमूना स्कैन करें")}</button>
           <button type="button" disabled={pending || scan?.status === "processing"} onClick={async () => {
+            onStart();
+            setScan(null);
             setError("");
             setInspect(null);
             setAudioError(false);
@@ -125,13 +135,14 @@ export default function ActivaScan({ honda, onActive, record, locale, target, t 
             try { setScan(await read(await request("/api/activa-replay"))); }
             catch (e) { setError(e.message); }
             finally { setPending(false); }
-          }}>Watch live replay</button>
-        </div>
-        {error && <p role="alert">{error}</p>}
-        {scan?.status === "processing" && <p role="status">Reading and checking the estimate…</p>}
-        {scan?.status === "failed" && <p role="alert">{scan.message}</p>}
-        {scan?.mode && <p><strong>{{ live: "Live Sarvam scan", live_replay: "Replay of a live Sarvam scan", offline_fixture: "Offline fixture" }[scan.mode]}</strong></p>}
-        {scan?.status === "review" && (
+          }}>{t("Activa · recorded live scan","Activa · लाइव स्कैन की रिकॉर्डिंग")}</button>
+          {children}
+        </div></details>
+        {showResult && error && <p role="alert">{error}</p>}
+        {showResult && (pending || scan?.status === "processing") && <p role="status">{t("Reading and checking the estimate…","अनुमान पढ़ और जाँच रहे हैं…")}</p>}
+        {showResult && scan?.status === "failed" && <p role="alert">{scan.message}</p>}
+        {showResult && scan?.mode && <p><strong>{{ live: "Live Sarvam scan", live_replay: "Replay of a live Sarvam scan", offline_fixture: "Offline sample scan" }[scan.mode]}</strong></p>}
+        {showResult && scan?.status === "review" && (
           <form onSubmit={review}>
             <h3>Check the extracted amounts</h3>
             <ul>{analysis.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
@@ -152,7 +163,7 @@ export default function ActivaScan({ honda, onActive, record, locale, target, t 
           </form>
         )}
       </section>
-      {scan?.status === "ready" && <>
+      {ready && <>
         <div className="bento-stack scan-findings">
           <Comparison analysis={analysis} t={t}/>
           <section className="panel">
@@ -165,7 +176,7 @@ export default function ActivaScan({ honda, onActive, record, locale, target, t 
                 <div><strong>{line.description}</strong><small>{finding.reason}</small></div>
                 {crop || hasReference ? <button className="amount" type="button" aria-expanded={inspect === line.id} onClick={() => setInspect(inspect === line.id ? null : line.id)}>{money(line.line_paise)}</button> : <span>{money(line.line_paise)}</span>}
                 {inspect === line.id && <div className="evidence">
-                  <h3>{t("The Tap · price evidence","द टैप · कीमत का प्रमाण")}</h3>
+                  <h3>{t("Price evidence","कीमत का प्रमाण")}</h3>
                   {crop && <img src={crop} alt="Highlighted quote amount" />}
                   {hasReference && <><a href={honda.source}>{money(honda.max_paise)} published MRP · Honda</a><small>Part {honda.part_number} · {honda.fitment}</small></>}
                 </div>}
@@ -193,7 +204,7 @@ export default function ActivaScan({ honda, onActive, record, locale, target, t 
           <Payment key={id} id={scan.mode === "live_replay" ? "activa-service" : id} analysis={analysis} record={record} t={t}/>
         </div>
       </>}
-      {scan?.trace && <details className="panel scan-trace"><summary>Under the Hood</summary>
+      {showResult && scan?.trace && <details className="panel scan-trace"><summary>Under the Hood</summary>
         <button type="button" onClick={() => refresh().catch((e) => setError(e.message))}>Refresh timings</button>
         <pre>{JSON.stringify(scan.trace, null, 2)}</pre>
       </details>}

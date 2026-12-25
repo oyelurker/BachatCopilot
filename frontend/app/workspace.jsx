@@ -1,28 +1,72 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
-import initial from "../generated/ledger.json";
-import Dashboard from "./dashboard";
+import {useEffect,useMemo,useState} from "react";
+import Home,{Activity,Budgets} from "./dashboard";
+import BudgetSetup from "./budget-setup";
+import BudgetReview from "./budget-review";
 import Xray from "./xray";
-import {QuickLog,Split} from "./forms";
+import {ExpenseDetail,QuickLog,Split} from "./forms";
 import Assistant from "./assistant";
-import {Icon,api,localDay} from "./ui";
+import WorkspacePanel from "./workspace-panel";
+import OverviewRecords from "./overview-records";
+import {initialOverview} from "./overview-data";
+import {Icon,api,categories,hiCategories,localDay,money} from "./ui";
 
-const key="bachat.ledger.v1";
+const legacyKey="bachat.ledger.v1";
+const personalKey="bachat.ledger.personal.v2";
+const demoKey="bachat.ledger.demo.v2";
+const demoViewKey="bachat.demo.personal.v1";
 const prefs="bachat.preferences.v1";
-const tabs=[["dashboard","Dashboard","डैशबोर्ड","dashboard"],["xray","X-Ray","एक्स-रे","scan"],["split","Split","बाँटें","split"],["assistant","Assistant","सहायक","spark"]];
+const tabs=[["dashboard","Overview","अवलोकन","home"],["activity","Transactions","लेनदेन","adjust"],["budgets","Budgets","बजट","wallet"],["tools","Tools","टूल्स","dashboard"]];
+const tools=[["split","Split a bill","बिल बाँटें","split"],["xray","Bill Check","बिल जाँच","scan"],["assistant","Voiced Assistant","आवाज़ वाला सहायक","spark"]];
 function route(){
   const id=location.hash.slice(1) || location.pathname.slice(1);
-  return tabs.some(tab=>tab[0]===id)?id:"dashboard";
+  return id==="briefing" || [...tabs,...tools].some(tab=>tab[0]===id)?id:"dashboard";
 }
-function current(){
+function current(key){
   const raw=localStorage.getItem(key);
   return raw?JSON.parse(raw):null;
 }
-async function locked(work){
+async function locked(key,work){
   return navigator.locks ? navigator.locks.request(key,work) : work();
 }
-export default function Workspace({mode,openAccess}){
-  const [data,setData]=useState(initial);
+function personalLedger(state) {
+  return {
+    entries: (state?.entries || []).filter(row => !/^sample-\d+$/.test(row.id)),
+    savings: state?.savings || {},
+    reviews: {},
+    budgets: state?.budgets || {},
+  };
+}
+
+function monthlyState(state,month) {
+  const previous = Object.keys(state.budgets || {}).filter(key => key <= month).sort().at(-1);
+  if (!previous || previous === month) return state;
+  return {...state,budgets:{...state.budgets,[month]:state.budgets[previous]}};
+}
+
+function summaryState(state,month,sample) {
+  if (sample || state.budgets?.[month]) return state;
+  const limits = Object.fromEntries(categories.map(category => [category,0]));
+  return {...state,budgets:{...state.budgets,[month]:limits}};
+}
+
+export default function Workspace({mode,openAccess}) {
+  const [sample,setSample] = useState(null);
+  const [startBudget,setStartBudget] = useState(false);
+  useEffect(() => setSample(mode === "demo" && sessionStorage.getItem(demoViewKey) !== "personal"), [mode]);
+  function switchView(nextSample) {
+    sessionStorage.setItem(demoViewKey,nextSample ? "sample" : "personal");
+    window.location.hash = "dashboard";
+    setStartBudget(!nextSample);
+    setSample(nextSample);
+  }
+  if (sample === null) return null;
+  return <LedgerWorkspace key={sample ? demoKey : personalKey} sample={sample} mode={mode} openAccess={openAccess} switchView={switchView} startBudget={startBudget}/>;
+}
+
+function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
+  const key = sample ? demoKey : personalKey;
+  const [data,setData]=useState(null);
   const [tab,setTab]=useState("dashboard");
   const [personality,setPersonality]=useState("CFO");
   const [hi,setHi]=useState(false);
@@ -30,29 +74,54 @@ export default function Workspace({mode,openAccess}){
   const [log,setLog]=useState(false);
   const [busy,setBusy]=useState(true);
   const [error,setError]=useState("");
-  const active=useRef(true);
+  const [budget,setBudget]=useState(null);
+  const [panel,setPanel]=useState(null);
+  const [splitExpense,setSplitExpense]=useState("");
+  const [retry,setRetry]=useState(0);
+  const ledger=data?.state;
+  const month=data?.summary.month;
+  const assistantSnapshot=useMemo(()=>ledger ? summaryState(ledger,month,sample) : null,[ledger,month,sample]);
   const t=(en,hindi)=>hi?hindi:en;
   useEffect(()=>{
-    active.current=true;
-    const navigate=()=>setTab(route());
-    navigate();window.addEventListener("hashchange",navigate);
+    let canceled=false;
+    function navigate(event) {
+      const next=route();
+      if (next==="assistant" || next==="briefing") {
+        setPanel({kind:"assistant",autoBrief:next==="briefing",routeLink:true});
+        return;
+      }
+      setPanel(null);
+      setTab(next);
+      if(next!=="split") setSplitExpense("");
+      if(event) window.scrollTo(0,0);
+    }
+    navigate();
+    window.addEventListener("hashchange",navigate);
     function sync(e){if(e.key===key&&e.newValue)setData(JSON.parse(e.newValue))}
     window.addEventListener("storage",sync);
     async function init(){
       try{
         const pref=JSON.parse(localStorage.getItem(prefs)||"{}");
         setHi(Boolean(pref.hi));setPersonality(pref.personality||"CFO");setContentLanguage(pref.contentLanguage||null);
-        const cached=current();
-        if(cached)setData(cached);
-        await locked(async()=>{
-          const existing=current();
-          const fresh=existing?{state:existing.state,summary:await api("ledger/summary?day="+localDay(),existing.state)}:await api("ledger/seed?day="+localDay());
-          if(active.current){localStorage.setItem(key,JSON.stringify(fresh));setData(fresh)}
+        await locked(key,async()=>{
+          if (canceled) return;
+          const existing=current(key);
+          const day=localDay();
+          const month=day.slice(0,7);
+          const legacy=current(legacyKey)?.state;
+          const state=monthlyState(existing?.state || (sample ? (await api("ledger/seed?day="+day)).state : personalLedger(legacy)),month);
+          const fresh={...existing,state,summary:await api("ledger/summary?day="+day,summaryState(state,month,sample)),setupDeferred:existing?.setupDeferred || false,
+            overview:existing?.overview||initialOverview(sample,day)};
+          if (!canceled) {
+            localStorage.setItem(key,JSON.stringify(fresh));
+            setData(fresh);
+            if (!sample && (startBudget || !fresh.setupDeferred) && !state.budgets?.[month]) setBudget({onboarding:true});
+          }
         });
-      }catch(err){if(active.current)setError(err.message)}finally{if(active.current)setBusy(false)}
+      }catch(err){if(!canceled)setError(err.message)}finally{if(!canceled)setBusy(false)}
     }
-    init();return ()=>{active.current=false;window.removeEventListener("hashchange",navigate);window.removeEventListener("storage",sync)};
-  },[]);
+    init();return ()=>{canceled=true;window.removeEventListener("hashchange",navigate);window.removeEventListener("storage",sync)};
+  },[key,sample,retry,startBudget]);
   useEffect(()=>{document.documentElement.lang=hi?"hi-IN":"en-IN"},[hi]);
   function preference(nextHi,nextPersonality,nextContent=contentLanguage){
     setHi(nextHi);setPersonality(nextPersonality);setContentLanguage(nextContent);
@@ -68,31 +137,172 @@ export default function Workspace({mode,openAccess}){
       else if(["te-IN","ta-IN","mr-IN","bn-IN"].includes(action.language))preference(hi,personality,action.language);
     }
   }
-  async function mutate(update){
+  async function mutate(update,proposalId){
     setBusy(true);
-    try{await locked(async()=>{
-      const state=await update((current()||data).state);
-      const summary=await api("ledger/summary?day="+localDay(),state);
-      const next={state,summary};
+    try{await locked(key,async()=>{
+      const existing=current(key)||data;
+      if(proposalId && !existing.proposals?.some(proposal=>proposal.id===proposalId)) {
+        throw Error(t("This proposal has already been resolved.","इस प्रस्ताव पर पहले ही निर्णय हो चुका है।"));
+      }
+      const day=localDay();
+      const month=day.slice(0,7);
+      const state=await update(monthlyState(existing.state,month),month);
+      const summary=await api("ledger/summary?day="+day,summaryState(state,month,sample));
+      const next={...existing,state,summary};
+      if(proposalId) next.proposals=existing.proposals.filter(proposal=>proposal.id!==proposalId);
       localStorage.setItem(key,JSON.stringify(next));setData(next);setError("");
     })}finally{setBusy(false)}
   }
-  const change=update=>mutate(update).catch(err=>setError(err.message));
-  const approve=answer=>mutate(async state=>{
-    const {month,limits}=await api("assistant/apply?day="+localDay(),{
-      ledger_snapshot:state,action:answer.proposed_action,month:answer.month,expected_limits:answer.expected_limits
+  async function deferBudget() {
+    try {
+      await locked(key,() => {
+        const next={...(current(key)||data),setupDeferred:true};
+        localStorage.setItem(key,JSON.stringify(next));
+        setData(next);
+      });
+      setBudget(null);
+    } catch (err) {setError(err.message);}
+  }
+  async function saveBudget(limits) {
+    await mutate((state,month) => ({...state,budgets:{...state.budgets,[month]:limits}}));
+    setBudget(null);
+  }
+  async function updateProposals(update) {
+    await locked(key,()=>{
+      const existing=current(key)||data;
+      const next={...existing,proposals:update(existing.proposals||[])};
+      localStorage.setItem(key,JSON.stringify(next));
+      setData(next);
     });
-    return {...state,budgets:{...state.budgets,[month]:limits}};
-  });
-  return <><header className="topbar"><div className="top-inner"><a href="#dashboard" className="brand" aria-label="BachatCopilot dashboard"><span className="brandmark"><i/><i/><i/></span>Bachat<span>Copilot</span></a>
-    <nav className="app-nav" aria-label={t("Main navigation","मुख्य मेनू")}>{tabs.map(([id,en,hindi,icon])=><a key={id} href={"#"+id} aria-current={tab===id?"page":undefined}><Icon name={icon} size={17}/>{t(en,hindi)}</a>)}</nav>
-    <div className="preferences"><button className="mode-pill" onClick={openAccess} aria-label="Switch access mode">{({demo:"Demo",live:"Live",byok:"BYOK"})[mode]}</button><label className="personality"><Icon name="spark" size={15}/><select aria-label={t("Personality","व्यक्तित्व")} value={personality} onChange={e=>preference(hi,e.target.value)}>{["CFO","Bestie","Roast"].map(p=><option key={p}>{p}</option>)}</select></label><button className="lang" aria-label={t("Switch to Hindi","अंग्रेज़ी में बदलें")} onClick={()=>preference(!hi,personality)}><b className={!hi?"selected":""}>EN</b> / <b className={hi?"selected":""}>HI</b></button></div>
-    </div></header><main>
+  }
+  async function updateOverview(kind,update) {
+    await locked(key,()=>{
+      const existing=current(key)||data;
+      const overview=existing.overview||initialOverview(sample,localDay());
+      const next={...existing,overview:{...overview,[kind]:update(overview[kind])}};
+      localStorage.setItem(key,JSON.stringify(next));
+      setData(next);
+    });
+  }
+  async function resolveProposal(proposal,status) {
+    if(proposal.sample) {
+      return mutate((state,currentMonth)=>{
+        if(currentMonth!==proposal.month || state.reviews[currentMonth] || state.budgets?.[currentMonth]) {
+          throw Error(t("The sample budget changed. Close this review to see the latest state.","नमूना बजट बदल गया है। नई स्थिति देखने के लिए समीक्षा बंद करें।"));
+        }
+        return {...state,reviews:{...state.reviews,[currentMonth]:status}};
+      });
+    }
+    if(status==="dismissed") return updateProposals(proposals=>proposals.filter(item=>item.id!==proposal.id));
+    return mutate(async (state,currentMonth)=>{
+      const {month:approvedMonth,limits}=await api("assistant/apply?day="+localDay(),{
+        ledger_snapshot:summaryState(state,currentMonth,sample),action:proposal.proposed_action,month:proposal.month,expected_limits:proposal.expected_limits
+      });
+      return {...state,budgets:{...state.budgets,[approvedMonth]:limits}};
+    },proposal.id);
+  }
+  function saveExpense(original,fields) {
+    return mutate(state=>{
+      const stored=state.entries.find(row=>row.id===original.id);
+      if(!stored || Object.keys(fields).some(key=>(stored[key]??"")!==(original[key]??""))) {
+        throw Error(t("This expense changed while you were editing. Reopen it and try again.","यह खर्च संपादन के दौरान बदल गया। इसे फिर से खोलकर कोशिश करें।"));
+      }
+      return {...state,entries:state.entries.map(row=>row.id===original.id?{...row,...fields}:row)};
+    });
+  }
+  if (!data) return <main className="workspace-loading">{error ? <><p role="alert">{error}</p><button onClick={()=>{setError("");setRetry(value=>value+1);}}>{t("Try again","फिर कोशिश करें")}</button></> : <p role="status">{t("Opening your workspace…","आपका कार्यक्षेत्र खुल रहा है…")}</p>}</main>;
+  const hasBudget=sample || Boolean(data.state.budgets?.[month]);
+  const openBudget=()=>setBudget({limits:hasBudget ? Object.fromEntries(data.summary.categories.map(row=>[row.name,row.budget])) : null});
+  const openLog=()=>setLog(true);
+  const openAssistant=()=>setPanel({kind:"assistant"});
+  const openExpense=id=>setPanel({kind:"expense",id});
+  const openCategory=name=>setPanel({kind:"category",name});
+  const openBriefing=()=>setPanel({kind:"assistant",autoBrief:true});
+  const openIncome=id=>setPanel({kind:"income",id});
+  const openBills=id=>setPanel({kind:"bills",id});
+  const overview=data.overview||initialOverview(sample,localDay());
+  const selectedExpense=panel?.kind==="expense" ? data.state.entries.find(row=>row.id===panel.id) : null;
+  const selectedCategory=panel?.kind==="category" ? data.summary.categories.find(row=>row.name===panel.name) : null;
+  const proposals=[...(data.proposals||[])];
+  if(sample&&!data.state.reviews[month]&&!data.state.budgets?.[month]&&data.state.entries.length) {
+    proposals.push({id:"sample-budget",sample:true,month,expected_limits:Object.fromEntries(data.summary.categories.map(row=>[row.name,row.budget])),
+      proposed_action:{type:"shift_budget",from_category:"Shopping",to_category:"Food",amount_paise:50000}});
+  }
+  function closePanel() {
+    if(panel?.routeLink) history.replaceState(null,"","#"+tab);
+    setPanel(null);
+  }
+  function splitFromExpense(id) {
+    setSplitExpense(id);
+    closePanel();
+    location.hash="split";
+  }
+  function askAboutExpense(expense) {
+    setPanel({kind:"assistant",subject:{expense,label:`${expense.merchant} · ${money(expense.amount_paise)}`,
+      question:t("How does this fit my budget?","यह खर्च मेरे बजट में कैसे बैठता है?")}});
+  }
+  function askAboutCategory(category) {
+    setPanel({kind:"assistant",subject:{category,label:hi?hiCategories[categories.indexOf(category)]:category,
+      question:t("Am I on budget here?","क्या यह खर्च बजट के अंदर है?")}});
+  }
+  function dismissProposal(proposal) {
+    resolveProposal(proposal,"dismissed").catch(err=>setError(err.message));
+  }
+  const panelTitle=panel && ({assistant:t("Voiced Assistant","आवाज़ वाला सहायक"),expense:t("Expense details","खर्च का विवरण"),
+    category:t("Category details","श्रेणी का विवरण"),review:t("Review budget change","बजट बदलाव की समीक्षा"),
+    income:t("Income records","आय के रिकॉर्ड"),bills:t("Bill calendar","बिल कैलेंडर")})[panel.kind];
+  const billsLink=<button className="tool-nav-button" onClick={()=>openBills()} aria-haspopup="dialog"><Icon name="calendar"/>{t("Bills","बिल")}</button>;
+  function navLink([id,en,hindi,icon],active,sectionActive) {
+    if(id==="assistant") return <button key={id} className="tool-nav-button" onClick={openAssistant} aria-haspopup="dialog"><Icon name={icon} size={18}/>{t(en,hindi)}</button>;
+    return <a key={id} href={"#"+id} aria-current={active ? "page" : undefined} data-section-active={sectionActive || undefined}><Icon name={icon} size={18}/>{t(en,hindi)}</a>;
+  }
+  return <div className="workspace-shell" data-page={tab}>
+    <aside className="workspace-sidebar">
+    <header className="workspace-header">
+      <a href="#dashboard" className="brand" aria-label="BachatCopilot Overview"><span className="brandmark"><i/><i/><i/></span>Bachat<span>Copilot</span></a>
+      <button className="primary global-log" onClick={openLog}><Icon name="plus" size={17}/>{t("Log expense","खर्च जोड़ें")}</button>
+      <details className="workspace-settings"><summary aria-label={t("Settings","सेटिंग्स")}>
+        <span className="workspace-avatar"><Icon name="user" size={17}/></span>
+        <span className="workspace-profile"><strong>{sample?t("Sample workspace","नमूना कार्यक्षेत्र"):t("Personal workspace","निजी कार्यक्षेत्र")}</strong><small>{t("Settings","सेटिंग्स")}</small></span>
+        <span className="workspace-settings-icon"><Icon name="adjust" size={17}/></span>
+      </summary>
+        <div className="workspace-settings-menu">
+          <button onClick={openAccess}>{t("Access mode","एक्सेस मोड")} · {({demo:"Demo",live:"Live",byok:"BYOK"})[mode]}</button>
+          <button onClick={()=>preference(!hi,personality)}>{t("Language · English","भाषा · हिन्दी")}</button>
+          {mode==="demo"&&!sample&&<button onClick={()=>switchView(true)}>{t("View sample data","नमूना डेटा देखें")}</button>}
+        </div>
+      </details>
+    </header>
+    <nav className="workspace-nav" aria-label={t("Main navigation","मुख्य मेनू")}>
+      {tabs.map(item=>navLink(item,tab===item[0],item[0]==="tools"&&tools.some(tool=>tool[0]===tab)))}
+      <div className="desktop-tools">{billsLink}{tools.map(tool=>navLink(tool,tab===tool[0]))}</div>
+    </nav>
+    </aside>
+    <main className="workspace-main">
+    {sample&&tab!=="dashboard"&&<aside className="sample-banner"><strong>{t("Sample data","नमूना डेटा")}</strong><button onClick={()=>switchView(false)}>{t("Start my own budget","अपना बजट शुरू करें")}</button></aside>}
     {error&&<div className="error" role="alert">{error}<button aria-label="Dismiss message" onClick={()=>setError("")}>×</button></div>}
-    {tab==="dashboard"&&<Dashboard data={data} t={t} hi={hi} busy={busy} change={change} openLog={()=>setLog(true)} reset={()=>change(()=>({entries:[],reviews:{},savings:{}}))}/>}
+    {tab==="dashboard"&&<Home data={{...data,overview}} t={t} hi={hi} hasBudget={hasBudget} busy={busy} openBudget={openBudget} openAssistant={openAssistant} openBriefing={openBriefing} openLog={openLog} onExpense={openExpense} onCategory={openCategory} onIncome={openIncome} onBills={openBills} proposals={proposals} onReview={proposal=>setPanel({kind:"review",proposal})} onDismiss={dismissProposal} startPersonal={sample?()=>switchView(false):null}/>}
+    {tab==="activity"&&<Activity data={{...data,overview}} t={t} hi={hi} openLog={openLog} onExpense={openExpense} onIncome={openIncome} openAssistant={openAssistant}/>}
+    {tab==="budgets"&&<Budgets summary={data.summary} t={t} hi={hi} hasBudget={hasBudget} openBudget={openBudget} onCategory={openCategory} openAssistant={openAssistant}/>}
+    {tab==="tools"&&<><h1>{t("Tools","टूल्स")}</h1><div className="tool-links">{billsLink}{tools.map(tool=>navLink(tool,false))}</div></>}
     <div hidden={tab!=="xray"}><Xray locale={hi?"hi-IN":"en-IN"} target={tab==="xray"?contentLanguage:null} t={t} record={(id,value)=>mutate(st=>({...st,savings:{...st.savings,[id]:value}}))}/></div>
-    {tab==="split"&&<Split entries={data.state.entries} t={t}/>}
-    {tab==="assistant"&&<Assistant personality={personality} language={hi?"hi-IN":"en-IN"} target={contentLanguage} snapshot={data.state} summary={data.summary} onPersonality={next=>preference(hi,next)} onAction={assistantAction} approve={approve} t={t}/>}
-    {log&&<QuickLog hi={hi} t={t} close={()=>setLog(false)} save={row=>mutate(st=>({...st,entries:[...st.entries,row]}))}/>}
-    </main></>;
+    {tab==="split"&&<Split entries={data.state.entries} initialExpense={splitExpense} t={t}/>}
+    {panel&&!budget&&<WorkspacePanel title={panelTitle} view={panel.kind} close={closePanel} t={t}>
+      {panel.kind==="assistant"&&<Assistant personality={personality} language={hi?"hi-IN":"en-IN"} target={contentLanguage} snapshot={assistantSnapshot} summary={data.summary} hasBudget={hasBudget} autoBrief={panel.autoBrief} subject={panel.subject}
+        openBudget={()=>{closePanel();openBudget();}} onPersonality={next=>preference(hi,next)} onAction={assistantAction} mode={mode} openAccess={()=>{closePanel();openAccess();}} t={t}
+        recordProposal={proposal=>updateProposals(items=>[proposal,...items])} resolveProposal={resolveProposal}/>}
+      {selectedExpense&&<ExpenseDetail key={selectedExpense.id} row={selectedExpense} hi={hi} t={t} save={saveExpense} openAssistant={askAboutExpense} openSplit={splitFromExpense}/>}
+      {(panel.kind==="income"||panel.kind==="bills")&&<OverviewRecords key={panel.kind} kind={panel.kind} records={overview[panel.kind]} initialId={panel.id} t={t} locale={hi?"hi-IN":"en-IN"} save={update=>updateOverview(panel.kind,update)}/>}
+      {selectedCategory&&<div className="expense-overview"><h3>{hi?hiCategories[categories.indexOf(selectedCategory.name)]:selectedCategory.name}</h3>
+        <p>{money(selectedCategory.spent)} {t("spent of","खर्च, कुल")} {money(selectedCategory.budget)} {t("budgeted","बजट में")}</p>
+        <button onClick={()=>askAboutCategory(selectedCategory.name)}><Icon name="spark"/>{t("Ask about this category","इस श्रेणी के बारे में पूछें")}</button>
+      </div>}
+      {panel.kind==="review"&&<BudgetReview proposal={panel.proposal} resolve={async (proposal,status)=>{
+        await resolveProposal(proposal,status);
+        setPanel(currentPanel=>currentPanel===panel?null:currentPanel);
+      }} t={t}/>}
+    </WorkspacePanel>}
+    {log&&<QuickLog hi={hi} t={t} close={()=>setLog(false)} save={row=>mutate(st=>({...st,entries:[...st.entries,row]}))} mode={mode} openAccess={openAccess}/>}
+    {budget&&<BudgetSetup limits={budget.limits} hi={hi} t={t} save={saveBudget} close={()=>setBudget(null)} skip={budget.onboarding?deferBudget:null}/>}
+    </main></div>;
 }
