@@ -1,0 +1,53 @@
+{
+  "id": "pg-agreement",
+  "domain": "agreement",
+  "title": "PG occupancy agreement",
+  "issuer": "Sample Residence C",
+  "synthetic": true,
+  "date": "2026-12-25",
+  "locale": "en-IN",
+  "currency": "INR",
+  "state": "IN-AP",
+  "occupancy": "pg",
+  "notes": [
+    "Location: Andhra Pradesh. Occupancy: paying guest.",
+    "Proposed terms for one room. Review before signing."
+  ],
+  "clauses": [
+    {
+      "id": "1",
+      "type": "rent",
+      "page": 1,
+      "text": "Monthly rent is INR 10,000, payable on the first day of each month.",
+      "confidence_bps": 9900,
+      "amount_paise": 1000000
+    },
+    {
+      "id": "2",
+      "type": "deposit",
+      "page": 1,
+      "text": "A refundable security deposit of INR 40,000 is due at signing. Deductions may apply.",
+      "confidence_bps": 9900,
+      "amount_paise": 4000000
+    },
+    {
+      "id": "3",
+      "type": "exit_fee",
+      "page": 1,
+      "text": "Leaving during the first three months incurs a fee of one month's rent.",
+      "confidence_bps": 9900,
+      "rent_multiple": 1
+    },
+    {
+      "id": "4",
+      "type": "refund",
+      "page": 1,
+      "text": "The deposit will be returned after inspection.",
+      "confidence_bps": 9900
+    }
+  ],
+  "scripts": {
+    "en-IN": "The deposit is four months of rent. Could we agree on the allowable deductions and a refund date in writing?",
+    "hi-IN": "डिपॉज़िट चार महीने के किराये के बराबर है। कौन सी कटौतियाँ होंगी और पैसे कब लौटेंगे, क्या हम यह लिख सकते हैं?"
+  }
+}

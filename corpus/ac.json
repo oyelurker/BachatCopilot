@@ -1,0 +1,106 @@
+[
+  {
+    "id": "vijayawada-split_power_jet",
+    "domain": "ac",
+    "issuer": "Urban Company",
+    "source": "https://www.urbancompany.com/vijayawada-ac-service-repair",
+    "anchor": "Power jet cleaning, split AC listed at ₹735 in Vijayawada.",
+    "checked_on": "2026-12-25",
+    "kind": "provider_listing",
+    "review_by": "2027-01-25",
+    "criteria": {
+      "city": "Vijayawada",
+      "service": "split_power_jet",
+      "unit": "job"
+    },
+    "min_paise": 73500,
+    "max_paise": 73500,
+    "limitations": "Indicative comparison. Confirm inclusions, tax, parts, labour and travel before using it to negotiate."
+  },
+  {
+    "id": "vijayawada-capacitor_50_60",
+    "domain": "ac",
+    "issuer": "Urban Company",
+    "source": "https://www.urbancompany.com/vijayawada-ac-service-repair",
+    "anchor": "Capacitor, 50–60 mfd listed at ₹770 in Vijayawada.",
+    "checked_on": "2026-12-25",
+    "kind": "provider_listing",
+    "review_by": "2027-01-25",
+    "criteria": {
+      "city": "Vijayawada",
+      "service": "capacitor_50_60",
+      "unit": "job"
+    },
+    "min_paise": 77000,
+    "max_paise": 77000,
+    "limitations": "Indicative comparison. Confirm inclusions, tax, parts, labour and travel before using it to negotiate."
+  },
+  {
+    "id": "vijayawada-gas_charging",
+    "domain": "ac",
+    "issuer": "Urban Company",
+    "source": "https://www.urbancompany.com/vijayawada-ac-service-repair",
+    "anchor": "Gas charging listed at ₹3000 in Vijayawada.",
+    "checked_on": "2026-12-25",
+    "kind": "provider_listing",
+    "review_by": "2027-01-25",
+    "criteria": {
+      "city": "Vijayawada",
+      "service": "gas_charging",
+      "unit": "job"
+    },
+    "min_paise": 300000,
+    "max_paise": 300000,
+    "limitations": "Indicative comparison. Confirm inclusions, tax, parts, labour and travel before using it to negotiate."
+  },
+  {
+    "id": "delhi-ncr-split_power_jet",
+    "domain": "ac",
+    "issuer": "Urban Company",
+    "source": "https://www.urbancompany.com/delhi-ncr-ac-service-repair",
+    "anchor": "Power jet cleaning, split AC listed at ₹525 in Delhi NCR.",
+    "checked_on": "2026-12-25",
+    "kind": "provider_listing",
+    "review_by": "2027-01-25",
+    "criteria": {
+      "city": "Delhi NCR",
+      "service": "split_power_jet",
+      "unit": "job"
+    },
+    "min_paise": 52500,
+    "max_paise": 52500,
+    "limitations": "Indicative comparison. Confirm inclusions, tax, parts, labour and travel before using it to negotiate."
+  },
+  {
+    "id": "delhi-ncr-capacitor_50_60",
+    "domain": "ac",
+    "issuer": "Urban Company",
+    "source": "https://www.urbancompany.com/delhi-ncr-ac-service-repair",
+    "anchor": "Capacitor, 50–60 mfd listed at ₹770 in Delhi NCR.",
+    "checked_on": "2026-12-25",
+    "kind": "provider_listing",
+    "review_by": "2027-01-25",
+    "criteria": {
+      "city": "Delhi NCR",
+      "service": "capacitor_50_60",
+      "unit": "job"
+    },
+    "min_paise": 77000,
+    "max_paise": 77000,
+    "limitations": "Indicative comparison. Confirm inclusions, tax, parts, labour and travel before using it to negotiate."
+  },
+  {
+    "id": "lg-leak-check",
+    "domain": "ac",
+    "issuer": "LG India",
+    "source": "https://www.lg.com/in/air-conditioners/ac-installation-service-repair-guide/",
+    "anchor": "LG advises checking for a leak when refilling refrigerant.",
+    "checked_on": "2026-12-25",
+    "kind": "service_question",
+    "criteria": {
+      "brand": "LG",
+      "service": "gas_charging"
+    },
+    "question": "What did the leak check show, and what is included in the refill?"
+  }
+]

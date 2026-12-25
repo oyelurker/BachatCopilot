@@ -1,0 +1,57 @@
+[
+  {
+    "id": "honda-grip-type2",
+    "domain": "two_wheeler",
+    "issuer": "Honda Motorcycle & Scooter India",
+    "source": "https://www.honda2wheelersindia.com/accessories/vehicle-accessories/grip-cover-type-2-activa110",
+    "anchor": "Grip Cover Type 2. Published MRP ₹54 per unit including taxes.",
+    "part_number": "08301K0PH01",
+    "fitment": "Activa 125 and Activa models",
+    "evidence_screenshot": {
+      "path": "/evidence/honda-grip-cover-mrp.png",
+      "status": "pending_capture",
+      "alt": "Honda product page showing the published MRP of ₹54"
+    },
+    "checked_on": "2026-12-25",
+    "kind": "mrp",
+    "review_by": "2027-03-25",
+    "criteria": {
+      "sku": "08301K0PH01",
+      "unit": "piece",
+      "scope": "part_only",
+      "tax_basis": "inclusive"
+    },
+    "min_paise": 5400,
+    "max_paise": 5400,
+    "red_margin_bps": 0
+  },
+  {
+    "id": "honda-activa110-schedule",
+    "domain": "two_wheeler",
+    "issuer": "Honda Motorcycle & Scooter India",
+    "source": "https://www.honda2wheelersindia.com/scooter/activa110",
+    "anchor": "Activa 110 paid service interval is 6,000 km or six months.",
+    "checked_on": "2026-12-25",
+    "kind": "information",
+    "applies_to": "Activa 110 paid service timing only. Verify variant and service history."
+  },
+  {
+    "id": "honda-scooter-oil-grade",
+    "domain": "two_wheeler",
+    "issuer": "Honda Motorcycle & Scooter India",
+    "source": "https://www.honda2wheelersindia.com/accessories/lube-and-chemicals/pro-honda-10w30-mb-scooter-engine-oil",
+    "anchor": "Pro Honda scooter oil is listed as 10W30, JASO MB. Confirm pack size and printed MRP.",
+    "checked_on": "2026-12-25",
+    "kind": "information"
+  },
+  {
+    "id": "honda-consumable-pack-label",
+    "domain": "two_wheeler",
+    "issuer": "Honda Motorcycle & Scooter India",
+    "source": "https://www.honda2wheelersindia.com/honda-genuine-parts",
+    "anchor": "Honda identifies its genuine spare parts using an MRP label. Match the actual part number and pack.",
+    "checked_on": "2026-12-25",
+    "kind": "information",
+    "candidate_items": ["air filter", "brake shoes"]
+  }
+]

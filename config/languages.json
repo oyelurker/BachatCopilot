@@ -1,0 +1,20 @@
+{
+  "product": "BachatCopilot",
+  "market": "IN",
+  "default_ui": "en-IN",
+  "default_script": "en-IN",
+  "default_tts": "en-IN",
+  "primary_demo": "en-IN",
+  "languages": [
+    {
+      "id": "en-IN",
+      "label": "English",
+      "tier": "primary"
+    },
+    {
+      "id": "hi-IN",
+      "label": "हिन्दी / Hinglish",
+      "tier": "secondary"
+    }
+  ]
+}

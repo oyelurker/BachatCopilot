@@ -1,0 +1,16 @@
+[
+  {
+    "id": "ap-tenancy-11",
+    "domain": "agreement",
+    "issuer": "Andhra Pradesh Legislature, Act 10 of 2018",
+    "source": "https://prsindia.org/files/bills_acts/acts_states/andhra-pradesh/2018/2018AP10.pdf#page=7",
+    "anchor": "Andhra Pradesh Tenancy Act 2017, section 11(1): three times monthly rent, save an agreement to the contrary. Section 11(2): refund within one month after vacation, after due deductions.",
+    "checked_on": "2026-12-25",
+    "kind": "legal_context",
+    "state": "IN-AP",
+    "sections": ["11(1)", "11(2)"],
+    "use": "Confirm commencement in the relevant area, current provisions, tenancy coverage, exemptions and any contrary agreement before relying on these sections.",
+    "question": "If these sections are in force here and cover this tenancy, does our agreement set a different deposit from three months’ rent, and can we put the one-month refund timing and allowable deductions in writing?",
+    "months": 3
+  }
+]

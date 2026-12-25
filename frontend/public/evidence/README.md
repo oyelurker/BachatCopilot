@@ -1,0 +1,1 @@
+The Activa crop comes from the checked-in synthetic demo PDF. The Honda source screenshot has a separate slot at `honda-grip-cover-mrp.png`. To publish it, save a genuine capture showing the ₹54 listing and set its corpus status to `captured`. Until then the preview links directly to Honda's listing and renders the reviewed price as text.

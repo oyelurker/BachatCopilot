@@ -1,0 +1,52 @@
+{
+  "id": "ac-refill",
+  "domain": "ac",
+  "title": "Split AC refill quote",
+  "issuer": "Sample Cooling Service B",
+  "synthetic": true,
+  "date": "2026-12-25",
+  "locale": "en-IN",
+  "currency": "INR",
+  "printed_total_confidence_bps": 9900,
+  "adjustments": [],
+  "roundoff_paise": 0,
+  "city": "Vijayawada",
+  "listing_reference_ids": ["vijayawada-split_power_jet", "vijayawada-gas_charging"],
+  "notes": [
+    "LG split AC. Leak test result and refill inclusions are unspecified.",
+    "Amounts are quoted for the listed work before approval."
+  ],
+  "lines": [
+    {
+      "id": "jet",
+      "description": "Power jet cleaning (split AC)",
+      "quantity": 1,
+      "unit_paise": 82500,
+      "line_paise": 82500,
+      "confidence_bps": 9900,
+      "facts": {
+        "service": "split_power_jet",
+        "unit": "job"
+      }
+    },
+    {
+      "id": "refill",
+      "description": "Gas charging",
+      "quantity": 1,
+      "unit_paise": 360000,
+      "line_paise": 360000,
+      "confidence_bps": 9900,
+      "facts": {
+        "service": "gas_charging",
+        "brand": "LG",
+        "unit": "job"
+      }
+    }
+  ],
+  "printed_total_paise": 442500,
+  "demo_actions": {},
+  "scripts": {
+    "en-IN": "What did the leak check show? Could you list the refrigerant, labour and repair charges separately before I approve the refill?",
+    "hi-IN": "लीक चेक में क्या निकला? गैस भरने से पहले गैस, लेबर और मरम्मत के अलग-अलग चार्ज बता दीजिए।"
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "id": "activa-service",
+  "domain": "two_wheeler",
+  "title": "Activa service estimate",
+  "issuer": "Sample Workshop A",
+  "synthetic": true,
+  "date": "2026-12-25",
+  "locale": "en-IN",
+  "currency": "INR",
+  "printed_total_confidence_bps": 9900,
+  "adjustments": [],
+  "roundoff_paise": 0,
+  "notes": [
+    "Vehicle: Honda Activa 110. Work awaits approval.",
+    "Amounts include applicable taxes. Grip cover fitting is included in service labour."
+  ],
+  "lines": [
+    {
+      "id": "labour",
+      "description": "Scheduled service labour",
+      "quantity": 1,
+      "unit_paise": 65000,
+      "line_paise": 65000,
+      "confidence_bps": 9900,
+      "facts": {}
+    },
+    {
+      "id": "grip",
+      "description": "Type 2 grip cover - 08301K0PH01",
+      "quantity": 1,
+      "unit_paise": 15400,
+      "line_paise": 15400,
+      "confidence_bps": 9900,
+      "facts": {
+        "sku": "08301K0PH01",
+        "scope": "part_only",
+        "unit": "piece",
+        "tax_basis": "inclusive"
+      }
+    },
+    {
+      "id": "polish",
+      "description": "Cosmetic polish (elective)",
+      "quantity": 1,
+      "unit_paise": 25000,
+      "line_paise": 25000,
+      "confidence_bps": 9900,
+      "facts": {},
+      "optional_confirmed": true
+    },
+    {
+      "id": "misc",
+      "description": "Miscellaneous workshop charge",
+      "quantity": 1,
+      "unit_paise": 10000,
+      "line_paise": 10000,
+      "confidence_bps": 9900,
+      "facts": {}
+    }
+  ],
+  "printed_total_paise": 115400,
+  "demo_actions": {
+    "grip": "reference",
+    "polish": "skip"
+  },
+  "scripts": {
+    "en-IN": "Honda lists this same grip cover at ₹54. Please leave out the polish. Could we settle at ₹804?",
+    "hi-IN": "होंडा की लिस्ट में यही ग्रिप कवर चौवन रुपये का है। पॉलिश रहने दीजिए। क्या हम आठ सौ चार रुपये में कर सकते हैं?"
+  }
+}
