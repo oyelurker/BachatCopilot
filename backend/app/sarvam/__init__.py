@@ -10,8 +10,6 @@ request_key = ContextVar("sarvam_request_key", default=None)
 
 def valid_code(code):
     expected = os.getenv("APP_ACCESS_CODE", "")
-    if not expected and os.getenv("APP_ENV") == "development":
-        expected = "bachat-dev"
     return bool(expected and code and compare_digest(code.encode(), expected.encode()))
 
 

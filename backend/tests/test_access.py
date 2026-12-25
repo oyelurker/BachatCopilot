@@ -19,11 +19,11 @@ def test_verify():
         assert client.post("/api/access/verify", json={"code": code}).status_code == status
 
 
-def test_dev_only_default(monkeypatch):
+def test_no_default_access_code_in_development(monkeypatch):
     monkeypatch.delenv("APP_ACCESS_CODE")
     assert client.post("/api/access/verify", json={"code": "bachat-dev"}).status_code == 403
     monkeypatch.setenv("APP_ENV", "development")
-    assert client.post("/api/access/verify", json={"code": "bachat-dev"}).status_code == 200
+    assert client.post("/api/access/verify", json={"code": "bachat-dev"}).status_code == 403
 
 
 @pytest.mark.parametrize(("headers", "expected"), [
