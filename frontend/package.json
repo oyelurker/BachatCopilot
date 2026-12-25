@@ -1,0 +1,17 @@
+{
+  "name": "bachatcopilot-frontend",
+  "private": true,
+  "scripts": {
+    "preview:data": "python ../backend/export_preview.py",
+    "predev": "npm run preview:data",
+    "dev": "next dev",
+    "prebuild": "npm run preview:data",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "next": "^16.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  }
+}
