@@ -26,3 +26,11 @@ button[aria-pressed="true"], .amount { background: #372881; color: white; border
 .language { margin: 0 8px 6px 0; }
 .payment { margin-top: 8px; }
 .payment input { max-width: 175px; }
+.live-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.live-panel input[type="file"] { max-width: 100%; }
+.live-panel fieldset { border: 1px solid #ddd8e1; margin: 12px 0; min-width: 0; }
+.live-panel label { display: block; margin: 8px 0; }
+.live-panel label input { display: block; width: 100%; }
+.scan-crop { display: block; max-width: 100%; }
+.live-panel details { margin-top: 14px; }
+.live-panel pre { overflow: auto; }

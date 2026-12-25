@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import preview from "../generated/demos.json";
+import ActivaScan from "./activa-scan";
 
 const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0 });
 const money = (paise) => rupees.format(paise / 100);
@@ -13,13 +14,16 @@ export default function Home() {
   const [language, setLanguage] = useState(preview.config.default_script);
   const [paid, setPaid] = useState("");
   const [savedPayment, setSavedPayment] = useState(null);
+  const [scanActive, setScanActive] = useState(false);
   const { document: doc, analysis } = preview.demos[index];
 
   function openDemo(next) {
+    if (next === index) return;
     select(next);
     setInspect(false);
     setPaid("");
     setSavedPayment(null);
+    setScanActive(false);
   }
 
   return (
@@ -34,7 +38,8 @@ export default function Home() {
           </div>
         ))}
       </nav>
-      {analysis.findings ? (
+      {index === 0 && <ActivaScan honda={honda} onActive={setScanActive} />}
+      {!scanActive && (analysis.findings ? (
         <>
           <section className="hero" aria-label="Estimate comparison">
             {analysis.estimate_reduction_percent > 0 && <h2>{analysis.estimate_reduction_percent}% off estimate</h2>}
@@ -67,13 +72,15 @@ export default function Home() {
             <aside key={reference.id} className="question"><strong>Confirm first</strong><p>{reference.question}</p><small>{reference.caveat}</small><a href={reference.source}>Read sections 11(1) and 11(2)</a></aside>
           ))}
         </section>
-      )}
+      ))}
+      {!scanActive && (
       <section className="panel">
         <h2>Counter-offer</h2>
         {preview.config.languages.map(({ id, label }) => <button className="language" type="button" key={id} aria-pressed={language === id} onClick={() => setLanguage(id)}>{label}</button>)}
         <p lang={language}>{doc.scripts[language]}</p>
         {language !== preview.config.default_script && <small lang="en-IN">{doc.scripts["en-IN"]}</small>}
       </section>
+      )}
       {analysis.findings && (
         <form className="panel" onSubmit={(event) => { event.preventDefault(); setSavedPayment(paid); }}>
           <label htmlFor="payment"><strong>What did you pay?</strong></label>

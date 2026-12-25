@@ -1,0 +1,185 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0 });
+const money = (paise) => paise == null ? "Unread" : currency.format(paise / 100);
+
+async function read(response) {
+  const data = await response.json();
+  if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Check the document fields and retry.");
+  return data;
+}
+
+function paise(value) {
+  if (!/^\d+(\.\d{1,2})?$/.test(value)) throw new Error("Enter rupees with up to two decimal places.");
+  const [whole, decimal = ""] = value.split(".");
+  return Number(whole) * 100 + Number(decimal.padEnd(2, "0"));
+}
+
+export default function ActivaScan({ honda, onActive }) {
+  const [file, setFile] = useState(null);
+  const [scan, setScan] = useState(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [inspect, setInspect] = useState(null);
+  const [tone, setTone] = useState("polite");
+  const [language, setLanguage] = useState("en-IN");
+  const [audioError, setAudioError] = useState(false);
+  const id = scan?.scan_id;
+
+  useEffect(() => { onActive(Boolean(scan)); }, [scan, onActive]);
+
+  async function refresh() {
+    if (id) setScan(await read(await fetch("/api/scans/" + id, { cache: "no-store" })));
+  }
+
+  useEffect(() => {
+    if (!id || scan.status !== "processing") return;
+    const controller = new AbortController();
+    let timer;
+    async function poll() {
+      try {
+        const result = await read(await fetch("/api/scans/" + id, { signal: controller.signal, cache: "no-store" }));
+        if (controller.signal.aborted) return;
+        setScan(result);
+        if (result.status === "processing") timer = setTimeout(poll, 900);
+      } catch (e) {
+        if (!controller.signal.aborted) setError(e.message);
+      }
+    }
+    timer = setTimeout(poll, 700);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [id, scan?.status]);
+
+  async function submit(sample) {
+    setPending(true);
+    setError("");
+    setScan(null);
+    setInspect(null);
+    setAudioError(false);
+    try {
+      const data = new FormData();
+      if (sample) {
+        const response = await fetch("/api/scans/sample");
+        if (!response.ok) throw new Error("Start the BachatCopilot API to run the Activa scan.");
+        data.set("file", await response.blob(), "activa-service.pdf");
+      } else {
+        data.set("file", file);
+      }
+      setScan(await read(await fetch("/api/scans", { method: "POST", body: data })));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function review(event) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    setPending(true);
+    setError("");
+    try {
+      const correction = {
+        lines: scan.document.lines.map((line) => ({
+          id: line.id, description: fields.get(line.id + "-name"),
+          quantity: Number(fields.get(line.id + "-qty")), line_paise: paise(fields.get(line.id + "-amount")),
+        })),
+        printed_total_paise: paise(fields.get("printed_total")),
+      };
+      const updated = await read(await fetch("/api/scans/" + id + "/review", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(correction),
+      }));
+      if (updated.status === "processing") setScan(updated);
+      else await refresh();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const analysis = scan?.analysis;
+  const speech = scan?.scripts?.[language]?.[tone];
+  const replayAudio = scan?.mode === "live_replay" && language === "en-IN" && tone === "polite";
+  return (
+    <section className="panel live-panel">
+      <h2>Activa scan</h2>
+      <p>Uploads are sent to Sarvam Document AI for extraction. Sarvam documents a 45-day default retention period.</p>
+      <div className="live-controls">
+        <input aria-label="Activa estimate PDF or photo" type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => setFile(event.target.files[0])} />
+        <button type="button" disabled={!file || pending || scan?.status === "processing"} onClick={() => submit(false)}>Scan estimate</button>
+        <button type="button" disabled={pending || scan?.status === "processing"} onClick={() => submit(true)}>Run Activa sample</button>
+        <button type="button" disabled={pending || scan?.status === "processing"} onClick={async () => {
+          setError("");
+          setInspect(null);
+          setAudioError(false);
+          setPending(true);
+          try { setScan(await read(await fetch("/api/activa-replay"))); }
+          catch (e) { setError(e.message); }
+          finally { setPending(false); }
+        }}>Watch live replay</button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {scan?.status === "processing" && <p role="status">Reading and checking the estimate…</p>}
+      {scan?.status === "failed" && <p role="alert">{scan.message}</p>}
+      {scan?.mode && <p><strong>{{ live: "Live Sarvam scan", live_replay: "Replay of a live Sarvam scan", offline_fixture: "Offline fixture" }[scan.mode]}</strong></p>}
+      {scan?.status === "review" && (
+        <form onSubmit={review}>
+          <h3>Check the extracted amounts</h3>
+          <ul>{analysis.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
+          {!scan.document.incomplete && scan.document.lines.map((line) => (
+            <fieldset key={line.id}>
+              <legend>{line.id}</legend>
+              {scan.crops[line.id] && <img className="scan-crop" src={scan.crops[line.id]} alt="Highlighted printed amount" />}
+              <label>Charge<input name={line.id + "-name"} required maxLength={250} defaultValue={line.description ?? ""} /></label>
+              <label>Quantity<input name={line.id + "-qty"} required type="number" min="1" defaultValue={line.quantity ?? ""} /></label>
+              <label>Amount (₹)<input name={line.id + "-amount"} required type="number" min="0" step="0.01" defaultValue={line.line_paise == null ? "" : line.line_paise / 100} /></label>
+            </fieldset>
+          ))}
+          {!scan.document.incomplete && scan.document.lines.length > 0 && <>
+            {scan.crops.printed_total && <img className="scan-crop" src={scan.crops.printed_total} alt="Highlighted grand total" />}
+            <label>Printed total (₹)<input name="printed_total" required type="number" min="0" step="0.01" defaultValue={analysis.original_paise == null ? "" : analysis.original_paise / 100} /></label>
+            <button disabled={pending}>Confirm and recalculate</button>
+          </>}
+        </form>
+      )}
+      {scan?.status === "ready" && <>
+        <section className="hero">
+          {analysis.estimate_reduction_percent > 0 && <h2>{analysis.estimate_reduction_percent}% off estimate</h2>}
+          <p>{money(analysis.original_paise)} → {money(analysis.proposed_paise)}</p>
+        </section>
+        {scan.document.lines.map((line, index) => {
+          const finding = analysis.findings[index];
+          const hasReference = finding.references.includes(honda.id);
+          const crop = scan.crops[line.id] || (scan.mode === "offline_fixture" && line.id === "grip" ? "/evidence/activa-grip-crop.png" : null);
+          return <div className="item" key={line.id}>
+            <div><strong>{line.description}</strong><small>{finding.reason}</small></div>
+            {crop || hasReference ? <button className="amount" type="button" aria-expanded={inspect === line.id} onClick={() => setInspect(inspect === line.id ? null : line.id)}>{money(line.line_paise)}</button> : <span>{money(line.line_paise)}</span>}
+            {inspect === line.id && <div className="evidence">
+              {crop && <img src={crop} alt="Highlighted quote amount" />}
+              {hasReference && <><a href={honda.source}>{money(honda.max_paise)} published MRP · Honda</a><small>Part {honda.part_number} · {honda.fitment}</small></>}
+            </div>}
+          </div>;
+        })}
+        <h3>Counter-offer</h3>
+        <div className="live-controls">
+          {[["en-IN", "English"], ["hi-IN", "Hindi / Hinglish"]].map(([code, label]) => <button key={code} type="button" aria-pressed={language === code} onClick={() => { setLanguage(code); setAudioError(false); }}>{label}</button>)}
+          {["polite", "firm"].map((option) => <button type="button" key={option} aria-pressed={tone === option} onClick={() => { setTone(option); setAudioError(false); }}>{option === "polite" ? "Polite" : "Firm"}</button>)}
+        </div>
+        <p lang={language}>{speech}</p>
+        {language === "hi-IN" && <p lang="en-IN"><small>{scan.scripts["en-IN"][tone]}</small></p>}
+        {(scan.mode === "live" || replayAudio) && <audio key={id + language + tone} controls preload="none"
+          src={replayAudio ? "/api/activa-replay/speech" : "/api/scans/" + id + "/speech?" + new URLSearchParams({ language, tone })}
+          onError={() => { setAudioError(true); refresh().catch(() => {}); }}
+          onLoadedData={() => refresh().catch(() => {})} onEnded={() => refresh().catch(() => {})} />}
+        {audioError && <p role="alert">Playback failed. The counter-offer text is available above.</p>}
+      </>}
+      {scan?.trace && <details><summary>Under the Hood</summary>
+        <button type="button" onClick={() => refresh().catch((e) => setError(e.message))}>Refresh timings</button>
+        <pre>{JSON.stringify(scan.trace, null, 2)}</pre>
+      </details>}
+    </section>
+  );
+}
