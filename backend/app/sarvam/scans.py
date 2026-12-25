@@ -79,10 +79,10 @@ def evaluate(scan):
                 status=analysis["status"])
 
 
-async def run_scan(scan, filename, payload, content_type, language):
+async def run_scan(scan, client, filename, payload, content_type, language):
     trace = scan["trace"]
     try:
-        if scan["client"] is None:
+        if client is None:
             saved = read_json(REPLAY) if REPLAY.exists() else None
             if saved and saved["analysis"]["status"] == "ready":
                 for key in ("document", "analysis", "scripts", "crops", "trace", "status"):
@@ -94,7 +94,7 @@ async def run_scan(scan, filename, payload, content_type, language):
                 evaluate(scan)
             return
         start = time.perf_counter()
-        bill = await extract_bill(scan["client"], filename, payload, content_type, scan["scan_id"], language, trace)
+        bill = await extract_bill(client, filename, payload, content_type, scan["scan_id"], language, trace)
         trace["extract_ms"] = elapsed(start)
         scan["document"] = bill
         try:
@@ -106,7 +106,7 @@ async def run_scan(scan, filename, payload, content_type, language):
         scan["analysis"] = analyze_bill(bill, [], as_of=date.today())
         trace["checksum_ms"] = elapsed(start)
         if scan["analysis"]["status"] == "ready" and not bill["incomplete"]:
-            await assess(scan)
+            await assess(scan, client)
         else:
             evaluate(scan)
     except Exception as exc:
@@ -115,8 +115,8 @@ async def run_scan(scan, filename, payload, content_type, language):
         scan.update(status="failed", message="The scan could not finish. Try the synthetic sample or upload again.")
 
 
-async def assess(scan):
-    bill, client, trace = scan["document"], scan["client"], scan["trace"]
+async def assess(scan, client):
+    bill, trace = scan["document"], scan["trace"]
     started = time.perf_counter()
     try:
         await asyncio.to_thread(map_rows, client, bill["lines"])
@@ -204,13 +204,13 @@ async def submit_scan(
     if sum(scan["status"] == "processing" for scan in scans.values()) >= 3 or len(scans) >= 40:
         raise HTTPException(429, "Scan capacity reached. Try again later.")
     scan_id = uuid4().hex
-    scan = {"scan_id": scan_id, "client": client, "status": "processing",
+    scan = {"scan_id": scan_id, "status": "processing",
             "mode": "live" if client else "offline_fixture", "expires": now + SCAN_TTL,
             "trace": {"speech": {}}, "crops": {}}
     scans[scan_id] = scan
     # Use a generic name so personal filenames never reach downstream services.
     extension = {"application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png"}[content_type]
-    background_tasks.add_task(run_scan, scan, f"estimate.{extension}", payload, content_type, language)
+    background_tasks.add_task(run_scan, scan, client, f"estimate.{extension}", payload, content_type, language)
     return {"scan_id": scan_id, "status": "processing"}
 
 
@@ -227,17 +227,18 @@ async def correct_scan(scan_id: str, correction: Correction, background_tasks: B
     bill = scan["document"]
     if [row.id for row in correction.lines] != [row["id"] for row in bill["lines"]]:
         raise HTTPException(422, "Confirm each existing line in order.")
+    client = make_client()
     for original, corrected in zip(bill["lines"], correction.lines, strict=True):
         if original["description"] != corrected.description:
             original["facts"].pop("scope", None)
         original.update(corrected.model_dump(), confidence_bps=10000)
         set_line_price(original)
     bill.update(printed_total_paise=correction.printed_total_paise, printed_total_confidence_bps=10000)
-    if analyze_bill(bill, [])["status"] != "ready":
+    if client is None or analyze_bill(bill, [])["status"] != "ready":
         evaluate(scan)
     else:
         scan["status"] = "processing"
-        background_tasks.add_task(assess, scan)
+        background_tasks.add_task(assess, scan, client)
     return {"scan_id": scan_id, "status": scan["status"]}
 
 
@@ -247,7 +248,8 @@ async def speech(scan_id: str, language: Literal["en-IN", "hi-IN"] = "en-IN",
     scan = scan_by_id(scan_id)
     if scan["status"] != "ready":
         raise HTTPException(409, "Review the bill before playing speech.")
-    if scan["client"] is None:
+    client = make_client() if scan["mode"] == "live" else None
+    if client is None:
         if scan["mode"] == "live_replay" and (language, tone) == ("en-IN", "polite"):
             audio = REPLAY.with_suffix(".mp3")
             if audio.exists():
@@ -255,7 +257,7 @@ async def speech(scan_id: str, language: Literal["en-IN", "hi-IN"] = "en-IN",
         raise HTTPException(503, "Live speech is unavailable. Use the on-screen counter-offer.")
     timings = {}
     scan["trace"]["speech"][f"{language}/{tone}"] = timings
-    iterator = stream_audio(scan["client"], scan["scripts"][language][tone], language, tone, timings)
+    iterator = stream_audio(client, scan["scripts"][language][tone], language, tone, timings)
     # Prime one chunk to report upstream failures before committing audio headers.
     def first_chunk():
         return next(iterator, None)

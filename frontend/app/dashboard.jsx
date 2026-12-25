@@ -2,7 +2,7 @@
 import {useState} from "react";
 import {Icon, money, colors, categories, categoryIcons, hiCategories} from "./ui";
 
-function Trend({s,t}) {
+export function Trend({s,t}) {
   const ceiling = Math.max(s.budget, s.spent, 1);
   const y = n => 92 - 84*n/ceiling;
   const line = s.daily.map((v,i)=>(i?"L":"M") + (i*420/s.days).toFixed(2)+" "+y(v).toFixed(2)).join(" ");

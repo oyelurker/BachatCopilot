@@ -1,4 +1,5 @@
 "use client";
+import {request} from "./session";
 import {useEffect,useRef,useState} from "react";
 import {Icon} from "./ui";
 
@@ -25,7 +26,7 @@ export default function Voice({purpose,onResult,t,disabled}){
       body.set("purpose",purpose);
       if(sample) body.set("sample","true");
       else body.set("file",file,"voice."+format);
-      const response=await fetch("/api/ledger/voice-log",{method:"POST",body});
+      const response=await request("/api/ledger/voice-log",{method:"POST",body});
       const data=await response.json();
       if(!response.ok) throw Error(typeof data.detail==="string"?data.detail:t("Voice input failed.","आवाज़ दर्ज नहीं हुई।"));
       if(alive.current) onResult(data);

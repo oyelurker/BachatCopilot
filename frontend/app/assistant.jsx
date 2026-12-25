@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {api,Icon,money,localDay} from "./ui";
+import ProtectedAudio from "./protected-audio";
 import Voice from "./voice";
 import {TranslateText} from "./translate";
 
@@ -47,7 +48,7 @@ function Speech({result,language,t,autoplay=false}){
     engine.cancel();engine.speak(utterance);setStatus("");
   }
   return <div className="assistant-speech">
-    {path&&!failed?<audio ref={audio} aria-label={t("Play response","जवाब सुनें")} controls preload="none" src={"/api/"+path} onLoadStart={()=>setLoading(true)} onWaiting={()=>setLoading(true)} onCanPlay={()=>setLoading(false)} onPlaying={()=>{setLoading(false);setPlaying(true)}} onPause={()=>{setPlaying(false);setLoading(false)}} onEnded={()=>setPlaying(false)} onError={()=>{setLoading(false);setPlaying(false);setFailed(true)}}/>:<button type="button" onClick={localSpeech}><Icon name="play" size={14}/>{t("Play with device voice","डिवाइस की आवाज़ में सुनें")}</button>}
+    {path&&!failed?<ProtectedAudio key={path} autoplay={autoplay} playerRef={audio} aria-label={t("Play response","जवाब सुनें")} controls preload="none" src={"/api/"+path} onLoadStart={()=>setLoading(true)} onWaiting={()=>setLoading(true)} onCanPlay={()=>setLoading(false)} onPlaying={()=>{setLoading(false);setPlaying(true)}} onPause={()=>{setPlaying(false);setLoading(false)}} onEnded={()=>setPlaying(false)} onError={()=>{setLoading(false);setPlaying(false);setFailed(true)}}/>:<button type="button" onClick={localSpeech}><Icon name="play" size={14}/>{t("Play with device voice","डिवाइस की आवाज़ में सुनें")}</button>}
     {status&&<p role="status">{status}</p>}
     <div className="stat-pills"><span className="pill blue" role="status">{loading?t("Buffering","लोड हो रहा है"):playing?t("Playing","चल रहा है"):t("Ready","तैयार")}</span><span className="pill blue">LLM {result.llm_ms==null?"—":result.llm_ms+" ms"}</span><span className="pill blue">TTS first byte {trace?.ttfb_ms==null?"—":trace.ttfb_ms+" ms"}</span></div>
     <details><summary>Under the Hood</summary><pre>{JSON.stringify({mode:result.mode,delivery:result.delivery,llm_ms:result.llm_ms??null,tts_ttfb_ms:trace?.ttfb_ms??null,status:trace?.status??(path?"ready":"device_voice"),total_ms:trace?.total_ms??null},null,2)}</pre></details>

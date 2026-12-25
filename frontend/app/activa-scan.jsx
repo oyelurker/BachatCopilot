@@ -1,4 +1,6 @@
 "use client";
+import ProtectedAudio from "./protected-audio";
+import {request} from "./session";
 
 import { useEffect, useState } from "react";
 import { Payment, Comparison } from "./xray-outcome";
@@ -34,7 +36,7 @@ export default function ActivaScan({ honda, onActive, record, locale, target, t 
   useEffect(() => { onActive(Boolean(scan)); }, [scan, onActive]);
 
   async function refresh() {
-    if (id) setScan(await read(await fetch("/api/scans/" + id, { cache: "no-store" })));
+    if (id) setScan(await read(await request("/api/scans/" + id, { cache: "no-store" })));
   }
 
   useEffect(() => {
@@ -43,7 +45,7 @@ export default function ActivaScan({ honda, onActive, record, locale, target, t 
     let timer;
     async function poll() {
       try {
-        const result = await read(await fetch("/api/scans/" + id, { signal: controller.signal, cache: "no-store" }));
+        const result = await read(await request("/api/scans/" + id, { signal: controller.signal, cache: "no-store" }));
         if (controller.signal.aborted) return;
         setScan(result);
         if (result.status === "processing") timer = setTimeout(poll, 900);
@@ -64,13 +66,13 @@ export default function ActivaScan({ honda, onActive, record, locale, target, t 
     try {
       const data = new FormData();
       if (sample) {
-        const response = await fetch("/api/scans/sample");
+        const response = await request("/api/scans/sample");
         if (!response.ok) throw new Error("Start the BachatCopilot API to run the Activa scan.");
         data.set("file", await response.blob(), "activa-service.pdf");
       } else {
         data.set("file", file);
       }
-      setScan(await read(await fetch("/api/scans", { method: "POST", body: data })));
+      setScan(await read(await request("/api/scans", { method: "POST", body: data })));
     } catch (e) {
       setError(e.message);
     } finally {
@@ -91,7 +93,7 @@ export default function ActivaScan({ honda, onActive, record, locale, target, t 
         })),
         printed_total_paise: paise(fields.get("printed_total")),
       };
-      const updated = await read(await fetch("/api/scans/" + id + "/review", {
+      const updated = await read(await request("/api/scans/" + id + "/review", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(correction),
       }));
       if (updated.status === "processing") setScan(updated);
@@ -120,7 +122,7 @@ export default function ActivaScan({ honda, onActive, record, locale, target, t 
             setInspect(null);
             setAudioError(false);
             setPending(true);
-            try { setScan(await read(await fetch("/api/activa-replay"))); }
+            try { setScan(await read(await request("/api/activa-replay"))); }
             catch (e) { setError(e.message); }
             finally { setPending(false); }
           }}>Watch live replay</button>
@@ -181,8 +183,9 @@ export default function ActivaScan({ honda, onActive, record, locale, target, t 
             </div>
             <TranslateText key={id+language+tone} text={speech} source={language} target={target||language} t={t}/>
             {language === "hi-IN" && <p lang="en-IN"><small>{scan.scripts["en-IN"][tone]}</small></p>}
-            {(scan.mode === "live" || replayAudio) && <audio key={id + language + tone} controls preload="none" aria-label={t("Bulbul counter-offer audio","बुलबुल काउंटर-ऑफ़र ऑडियो")}
-              src={replayAudio ? "/api/activa-replay/speech" : "/api/scans/" + id + "/speech?" + new URLSearchParams({ language, tone })}
+            {replayAudio && <audio controls preload="none" aria-label={t("Bulbul counter-offer audio","बुलबुल काउंटर-ऑफ़र ऑडियो")} src="/api/activa-replay/speech" onError={()=>setAudioError(true)}/>}
+            {scan.mode === "live" && <ProtectedAudio key={id + language + tone} controls preload="none" aria-label={t("Bulbul counter-offer audio","बुलबुल काउंटर-ऑफ़र ऑडियो")}
+              src={"/api/scans/" + id + "/speech?" + new URLSearchParams({ language, tone })}
               onError={() => { setAudioError(true); refresh().catch(() => {}); }}
               onLoadedData={() => refresh().catch(() => {})} onEnded={() => refresh().catch(() => {})} />}
             {audioError && <p role="alert">Playback failed. The counter-offer text is available above.</p>}

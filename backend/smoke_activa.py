@@ -19,7 +19,7 @@ def main():
                 break
     if not os.getenv("SARVAM_API_KEY"):
         raise SystemExit("Set SARVAM_API_KEY for the live smoke test.")
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Sarvam-Api-Key": os.environ["SARVAM_API_KEY"]}) as client:
         upload = client.post("/api/scans", files={"file": (FIXTURE.name, FIXTURE.read_bytes(), "application/pdf")})
         upload.raise_for_status()
         url = "/api/scans/" + upload.json()["scan_id"]

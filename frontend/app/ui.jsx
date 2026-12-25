@@ -1,4 +1,5 @@
 "use client";
+import {request} from "./session";
 
 const paths = {
   dashboard: <><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></>,
@@ -35,7 +36,7 @@ export function money(paise) {
   return (paise < 0 ? "−" : "") + "₹" + Math.abs(Number(whole)).toLocaleString("en-IN") + (part === "00" ? "" : "." + part);
 }
 export async function api(path, body) {
-  const res = await fetch("/api/" + path, body === undefined ? {cache:"no-store"} : {
+  const res = await request("/api/" + path, body === undefined ? {cache:"no-store"} : {
     method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)
   });
   if (!res.headers.get("content-type")?.includes("application/json")) throw Error("Connect to the BachatCopilot API and try again.");

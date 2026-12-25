@@ -1,98 +1,61 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
-import initial from "../generated/ledger.json";
-import Dashboard from "./dashboard";
-import Xray from "./xray";
-import {QuickLog,Split} from "./forms";
-import Assistant from "./assistant";
-import {Icon,api,localDay} from "./ui";
+import {useState} from "react";
+import AccessGate from "./access";
+import {enter} from "./session";
+import {Icon,money,colors,categoryIcons} from "./ui";
+import {Trend} from "./dashboard";
+import ledger from "../generated/ledger.json";
+import "./entry.css";
 
-const key="bachat.ledger.v1";
-const prefs="bachat.preferences.v1";
-const tabs=[["dashboard","Dashboard","डैशबोर्ड","dashboard"],["xray","X-Ray","एक्स-रे","scan"],["split","Split","बाँटें","split"],["assistant","Assistant","सहायक","spark"]];
-function route(){
-  const id=location.hash.slice(1) || location.pathname.slice(1);
-  return tabs.some(tab=>tab[0]===id)?id:"dashboard";
+const voices = {
+  CFO: "Review the grip price and optional polish. The proposed payment is ₹804.",
+  Bestie: "Let’s check those two charges together. You could keep ₹350 in your pocket.",
+  Roast: "₹154 for a ₹54 grip? That’s a premium handshake. Check the quote."
+};
+const products = [
+  ["Document AI","Reads the estimate."],["Sarvam 105B","Drafts a counter-offer."],
+  ["Prism","Flags optional charges."],["Saaras","Transcribes voice entries."],
+  ["Mayura","Translates explanations."],["Bulbul","Voices your briefing."]
+];
+
+function Preview() {
+  const [voice,setVoice]=useState("CFO");
+  const s=ledger.summary;
+  return <div className="product-preview" aria-label="Interactive sample">
+    <div className="sample-pace"><div className="sample-title"><Icon name="wallet"/> Spend pace <small>Sample ledger</small></div>
+      <div className="sample-number">{money(Math.abs(s.left))}<small>{s.left<0?"over":"left"}</small></div>
+      <p>of {money(s.budget)} budgeted</p><Trend s={s} t={en=>en}/></div>
+    <div><div className="sample-title"><Icon name="scan"/> Bill X-Ray</div><div className="quote-values"><del>₹1,154</del> → <strong>₹804</strong></div><span className="pill green">₹350 potential savings</span></div>
+    <div><div className="voice-switch">{Object.keys(voices).map(v=><button type="button" key={v} aria-pressed={v===voice} onClick={()=>setVoice(v)}>{v}</button>)}</div><p aria-live="polite">{voices[voice]}</p></div>
+  </div>;
 }
-function current(){
-  const raw=localStorage.getItem(key);
-  return raw?JSON.parse(raw):null;
+
+function SplitPreview(){
+  const [qr,setQr]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+  async function generate(event){
+    event.preventDefault();
+    const vpa=new FormData(event.currentTarget).get("vpa");
+    setBusy(true);setError("");
+    try{
+      const res=await fetch("/api/split/calculate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({amount:"360",names:["You","Friend"],payee:{name:"Split preview",vpa}})});
+      if(!res.ok)throw Error("Check the UPI ID and try again.");
+      setQr((await res.json()).people[1].upi.qr);
+    }catch(e){setError(e.message);}finally{setBusy(false);}
+  }
+  return <form className="product-inset" onSubmit={generate} onChange={()=>setQr("")}><div className="sample-title"><Icon name="split"/> Dinner for two <strong>₹360</strong></div>
+    <p>₹180 each. Preview a scannable QR for your UPI ID.</p><label>Payee UPI ID<input name="vpa" placeholder="name@bank" maxLength={100} required disabled={busy}/></label>
+    <button disabled={busy}>{busy?"Preparing…":"Preview ₹180 QR"}</button>{qr&&<img src={qr} width="128" height="128" alt="Payment QR for the ₹180 share"/>}{error&&<p role="alert">{error}</p>}</form>;
 }
-async function locked(work){
-  return navigator.locks ? navigator.locks.request(key,work) : work();
-}
-export default function Home(){
-  const [data,setData]=useState(initial);
-  const [tab,setTab]=useState("dashboard");
-  const [personality,setPersonality]=useState("CFO");
-  const [hi,setHi]=useState(false);
-  const [contentLanguage,setContentLanguage]=useState(null);
-  const [log,setLog]=useState(false);
-  const [busy,setBusy]=useState(true);
-  const [error,setError]=useState("");
-  const active=useRef(true);
-  const t=(en,hindi)=>hi?hindi:en;
-  useEffect(()=>{
-    active.current=true;
-    const navigate=()=>setTab(route());
-    navigate();window.addEventListener("hashchange",navigate);
-    function sync(e){if(e.key===key&&e.newValue)setData(JSON.parse(e.newValue))}
-    window.addEventListener("storage",sync);
-    async function init(){
-      try{
-        const pref=JSON.parse(localStorage.getItem(prefs)||"{}");
-        setHi(Boolean(pref.hi));setPersonality(pref.personality||"CFO");setContentLanguage(pref.contentLanguage||null);
-        const cached=current();
-        if(cached)setData(cached);
-        await locked(async()=>{
-          const existing=current();
-          const fresh=existing?{state:existing.state,summary:await api("ledger/summary?day="+localDay(),existing.state)}:await api("ledger/seed?day="+localDay());
-          if(active.current){localStorage.setItem(key,JSON.stringify(fresh));setData(fresh)}
-        });
-      }catch(err){if(active.current)setError(err.message)}finally{if(active.current)setBusy(false)}
-    }
-    init();return ()=>{active.current=false;window.removeEventListener("hashchange",navigate);window.removeEventListener("storage",sync)};
-  },[]);
-  useEffect(()=>{document.documentElement.lang=hi?"hi-IN":"en-IN"},[hi]);
-  function preference(nextHi,nextPersonality,nextContent=contentLanguage){
-    setHi(nextHi);setPersonality(nextPersonality);setContentLanguage(nextContent);
-    localStorage.setItem(prefs,JSON.stringify({hi:nextHi,personality:nextPersonality,contentLanguage:nextContent}));
-  }
-  function assistantAction(action){
-    if(action.type==="set_personality"){
-      const next=["CFO","Bestie","Roast"].find(value=>value.toLowerCase()===action.personality);
-      if(next)preference(hi,next);
-    }
-    if(action.type==="set_language"){
-      if(["en-IN","hi-IN"].includes(action.language))preference(action.language==="hi-IN",personality,null);
-      else if(["te-IN","ta-IN","mr-IN","bn-IN"].includes(action.language))preference(hi,personality,action.language);
-    }
-  }
-  async function mutate(update){
-    setBusy(true);
-    try{await locked(async()=>{
-      const state=await update((current()||data).state);
-      const summary=await api("ledger/summary?day="+localDay(),state);
-      const next={state,summary};
-      localStorage.setItem(key,JSON.stringify(next));setData(next);setError("");
-    })}finally{setBusy(false)}
-  }
-  const change=update=>mutate(update).catch(err=>setError(err.message));
-  const approve=answer=>mutate(async state=>{
-    const {month,limits}=await api("assistant/apply?day="+localDay(),{
-      ledger_snapshot:state,action:answer.proposed_action,month:answer.month,expected_limits:answer.expected_limits
-    });
-    return {...state,budgets:{...state.budgets,[month]:limits}};
-  });
-  return <><header className="topbar"><div className="top-inner"><a href="#dashboard" className="brand" aria-label="BachatCopilot dashboard"><span className="brandmark"><i/><i/><i/></span>Bachat<span>Copilot</span></a>
-    <nav className="app-nav" aria-label={t("Main navigation","मुख्य मेनू")}>{tabs.map(([id,en,hindi,icon])=><a key={id} href={"#"+id} aria-current={tab===id?"page":undefined}><Icon name={icon} size={17}/>{t(en,hindi)}</a>)}</nav>
-    <div className="preferences"><label className="personality"><Icon name="spark" size={15}/><select aria-label={t("Personality","व्यक्तित्व")} value={personality} onChange={e=>preference(hi,e.target.value)}>{["CFO","Bestie","Roast"].map(p=><option key={p}>{p}</option>)}</select></label><button className="lang" aria-label={t("Switch to Hindi","अंग्रेज़ी में बदलें")} onClick={()=>preference(!hi,personality)}><b className={!hi?"selected":""}>EN</b> / <b className={hi?"selected":""}>HI</b></button></div>
-    </div></header><main>
-    {error&&<div className="error" role="alert">{error}<button aria-label="Dismiss message" onClick={()=>setError("")}>×</button></div>}
-    {tab==="dashboard"&&<Dashboard data={data} t={t} hi={hi} busy={busy} change={change} openLog={()=>setLog(true)} reset={()=>change(()=>({entries:[],reviews:{},savings:{}}))}/>}
-    <div hidden={tab!=="xray"}><Xray locale={hi?"hi-IN":"en-IN"} target={tab==="xray"?contentLanguage:null} t={t} record={(id,value)=>mutate(st=>({...st,savings:{...st.savings,[id]:value}}))}/></div>
-    {tab==="split"&&<Split entries={data.state.entries} t={t}/>}
-    {tab==="assistant"&&<Assistant personality={personality} language={hi?"hi-IN":"en-IN"} target={contentLanguage} snapshot={data.state} summary={data.summary} onPersonality={next=>preference(hi,next)} onAction={assistantAction} approve={approve} t={t}/>}
-    {log&&<QuickLog hi={hi} t={t} close={()=>setLog(false)} save={row=>mutate(st=>({...st,entries:[...st.entries,row]}))}/>}
-    </main></>;
+
+export default function Landing(){
+  return <AccessGate>{({start})=><div className="landing">
+    <header className="site-nav"><a href="/" className="brand"><span className="brandmark"><i/><i/><i/></span>Bachat<span>Copilot</span></a><nav aria-label="Page sections"><a href="#features">Features</a><a href="#how">How it Works</a><a href="#stack">Sarvam Stack</a></nav><button className="primary" onClick={start}>Get Started</button></header>
+    <main className="site-main"><section className="site-hero"><h1>Your money, finally<br/><em>clear in ₹.</em></h1><p>Daily INR budgets, voice and SMS logging, and a second look at bills before you pay.</p>
+    <div className="hero-actions"><button className="primary" onClick={start}>Get Started <Icon name="arrow" size={15}/></button><button onClick={()=>enter("demo")}>Try Instant Demo</button></div><Preview/></section>
+    <section id="features" className="feature-band"><div><Icon name="wallet"/><h2>Daily spending.<br/>Down to the paisa.</h2><p>Paste a UPI SMS or speak an expense. Follow your category budgets, then split a shared bill into exact rupee shares.</p><div className="mini-rings">{ledger.summary.categories.slice(0,3).map((c,i)=><div key={c.name}><span className="ring" style={{"--tint":colors[i],"--pct":Math.min(100,c.percent)+"%"}}><span><Icon name={categoryIcons[i]} size={16}/></span></span>{c.name}</div>)}</div></div><SplitPreview/></section>
+    <section id="how" className="feature-band quote-band"><div className="product-inset receipt"><div className="sample-title"><Icon name="scan"/>Activa estimate</div><img src="/evidence/activa-grip-crop.png" alt="Handwritten grip charge of ₹154"/><dl>{[["Quoted grip","₹154"],["Published MRP","₹54"],["Optional polish","₹250"]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></div>
+    <div><Icon name="scan"/><h2>Check the quote.<br/>Then pay.</h2><p>Try a handwritten estimate offline. Compare the cropped charge with the published part price. Python checks the figures in integer paise before your assistant drafts a counter-offer.</p></div></section>
+    <section id="stack" className="stack-band"><h2>Six Sarvam products.<br/>Zero bank logins.</h2><p>Choose CFO, Bestie or Roast, and explore explanations in six Indian languages. Your ledger lives in browser storage. Live features send the inputs they need for processing.</p><div className="stack-products">{products.map(([name,detail])=><div key={name}><strong>{name}</strong><p>{detail}</p></div>)}</div></section>
+    <section className="site-cta"><h2>Open your INR workspace.</h2><button className="primary" onClick={start}>Get Started</button></section>
+    </main><footer>BachatCopilot <a href="#features">Features ↑</a></footer></div>}</AccessGate>;
 }
