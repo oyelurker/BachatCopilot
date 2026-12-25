@@ -4,6 +4,7 @@ import "./polish.css";
 import "./workspace.css";
 import "./sixpence.css";
 import "./money-river.css";
+import "../components/ui/dotted-dialog.css";
 
 export const metadata = {
   title: "BachatCopilot",

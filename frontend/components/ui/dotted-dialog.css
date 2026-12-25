@@ -1,0 +1,7 @@
+/* Dotted blur adapted from Serafim's MIT-licensed Dotted Dialog. */
+.workspace-shell dialog::backdrop,
+.access-modal::backdrop {
+  /* Let the softened workspace show through the dots in the dark scrim. */
+  background: radial-gradient(circle, transparent 1px, #080808f2 1.4px) 0 0 / 5px 5px;
+  backdrop-filter: brightness(1.35) blur(2px);
+}

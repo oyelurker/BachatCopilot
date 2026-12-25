@@ -10,17 +10,23 @@ import WorkspacePanel from "./workspace-panel";
 import OverviewRecords from "./overview-records";
 import {initialOverview} from "./overview-data";
 import {Icon,api,categories,hiCategories,localDay,money} from "./ui";
+import ToolsLauncher from "../components/ui/tools-launcher";
 
 const legacyKey="bachat.ledger.v1";
 const personalKey="bachat.ledger.personal.v2";
 const demoKey="bachat.ledger.demo.v2";
 const demoViewKey="bachat.demo.personal.v1";
 const prefs="bachat.preferences.v1";
-const tabs=[["dashboard","Overview","अवलोकन","home"],["activity","Transactions","लेनदेन","adjust"],["budgets","Budgets","बजट","wallet"],["tools","Tools","टूल्स","dashboard"]];
-const tools=[["split","Split a bill","बिल बाँटें","split"],["xray","Bill Check","बिल जाँच","scan"],["assistant","Voiced Assistant","आवाज़ वाला सहायक","spark"]];
+const tabs=[["dashboard","Overview","अवलोकन","home"],["activity","Transactions","लेनदेन","adjust"],["budgets","Budgets","बजट","wallet"]];
+const tools=[
+  {id:"bills",icon:"calendar",label:["Bills","बिल"],description:["Manage upcoming bills","आने वाले बिल प्रबंधित करें"]},
+  {id:"split",icon:"split",label:["Split a bill","बिल बाँटें"],description:["Calculate and share UPI payments","UPI हिस्से निकालें और साझा करें"]},
+  {id:"xray",icon:"scan",label:["Bill Check","बिल जाँच"],description:["Review a quote before paying","भुगतान से पहले अनुमान जाँचें"]},
+  {id:"assistant",icon:"spark",label:["Voiced Assistant","आवाज़ वाला सहायक"],description:["Ask about your money or hear a briefing","अपने पैसों के बारे में पूछें या सार सुनें"]},
+];
 function route(){
   const id=location.hash.slice(1) || location.pathname.slice(1);
-  return id==="briefing" || [...tabs,...tools].some(tab=>tab[0]===id)?id:"dashboard";
+  return id==="briefing" || id==="tools" || tabs.some(tab=>tab[0]===id) || tools.some(tool=>tool.id===id)?id:"dashboard";
 }
 function current(key){
   const raw=localStorage.getItem(key);
@@ -76,7 +82,6 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
   const [error,setError]=useState("");
   const [budget,setBudget]=useState(null);
   const [panel,setPanel]=useState(null);
-  const [splitExpense,setSplitExpense]=useState("");
   const [retry,setRetry]=useState(0);
   const ledger=data?.state;
   const month=data?.summary.month;
@@ -86,13 +91,12 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
     let canceled=false;
     function navigate(event) {
       const next=route();
-      if (next==="assistant" || next==="briefing") {
-        setPanel({kind:"assistant",autoBrief:next==="briefing",routeLink:true});
+      if (next==="briefing" || next==="tools" || tools.some(tool=>tool.id===next)) {
+        setPanel({kind:next==="briefing"?"assistant":next,autoBrief:next==="briefing",routeLink:true});
         return;
       }
       setPanel(null);
       setTab(next);
-      if(next!=="split") setSplitExpense("");
       if(event) window.scrollTo(0,0);
     }
     navigate();
@@ -232,10 +236,11 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
     if(panel?.routeLink) history.replaceState(null,"","#"+tab);
     setPanel(null);
   }
+  function launchTool(kind) {
+    setPanel({kind,routeLink:panel?.routeLink});
+  }
   function splitFromExpense(id) {
-    setSplitExpense(id);
-    closePanel();
-    location.hash="split";
+    setPanel({kind:"split",id});
   }
   function askAboutExpense(expense) {
     setPanel({kind:"assistant",subject:{expense,label:`${expense.merchant} · ${money(expense.amount_paise)}`,
@@ -250,12 +255,8 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
   }
   const panelTitle=panel && ({assistant:t("Voiced Assistant","आवाज़ वाला सहायक"),expense:t("Expense details","खर्च का विवरण"),
     category:t("Category details","श्रेणी का विवरण"),review:t("Review budget change","बजट बदलाव की समीक्षा"),
-    income:t("Income records","आय के रिकॉर्ड"),bills:t("Bill calendar","बिल कैलेंडर")})[panel.kind];
-  const billsLink=<button className="tool-nav-button" onClick={()=>openBills()} aria-haspopup="dialog"><Icon name="calendar"/>{t("Bills","बिल")}</button>;
-  function navLink([id,en,hindi,icon],active,sectionActive) {
-    if(id==="assistant") return <button key={id} className="tool-nav-button" onClick={openAssistant} aria-haspopup="dialog"><Icon name={icon} size={18}/>{t(en,hindi)}</button>;
-    return <a key={id} href={"#"+id} aria-current={active ? "page" : undefined} data-section-active={sectionActive || undefined}><Icon name={icon} size={18}/>{t(en,hindi)}</a>;
-  }
+    income:t("Income records","आय के रिकॉर्ड"),bills:t("Bill calendar","बिल कैलेंडर"),tools:t("Tools","टूल्स"),
+    split:t("Split a bill","बिल बाँटें"),xray:t("Bill Check","बिल जाँच")})[panel.kind];
   return <div className="workspace-shell" data-page={tab}>
     <aside className="workspace-sidebar">
     <header className="workspace-header">
@@ -274,8 +275,13 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
       </details>
     </header>
     <nav className="workspace-nav" aria-label={t("Main navigation","मुख्य मेनू")}>
-      {tabs.map(item=>navLink(item,tab===item[0],item[0]==="tools"&&tools.some(tool=>tool[0]===tab)))}
-      <div className="desktop-tools">{billsLink}{tools.map(tool=>navLink(tool,tab===tool[0]))}</div>
+      {tabs.map(([id,en,hindi,icon])=><a key={id} href={"#"+id} aria-current={tab===id?"page":undefined}><Icon name={icon} size={18}/>{t(en,hindi)}</a>)}
+      <button type="button" className="tool-nav-button tools-trigger" aria-haspopup="dialog" aria-expanded={panel?.kind==="tools"} onClick={()=>setPanel({kind:"tools"})}>
+        <Icon name="dashboard" size={18}/>{t("Tools","टूल्स")}
+      </button>
+      <div className="desktop-tools">{tools.map(({id,icon,label})=>
+        <button key={id} type="button" className="tool-nav-button" aria-haspopup="dialog" onClick={()=>launchTool(id)}><Icon name={icon} size={18}/>{t(...label)}</button>)}
+      </div>
     </nav>
     </aside>
     <main className="workspace-main">
@@ -284,10 +290,10 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
     {tab==="dashboard"&&<Home data={{...data,overview}} t={t} hi={hi} hasBudget={hasBudget} busy={busy} openBudget={openBudget} openAssistant={openAssistant} openBriefing={openBriefing} openLog={openLog} onExpense={openExpense} onCategory={openCategory} onIncome={openIncome} onBills={openBills} proposals={proposals} onReview={proposal=>setPanel({kind:"review",proposal})} onDismiss={dismissProposal} startPersonal={sample?()=>switchView(false):null}/>}
     {tab==="activity"&&<Activity data={{...data,overview}} t={t} hi={hi} openLog={openLog} onExpense={openExpense} onIncome={openIncome} openAssistant={openAssistant}/>}
     {tab==="budgets"&&<Budgets summary={data.summary} t={t} hi={hi} hasBudget={hasBudget} openBudget={openBudget} onCategory={openCategory} openAssistant={openAssistant}/>}
-    {tab==="tools"&&<><h1>{t("Tools","टूल्स")}</h1><div className="tool-links">{billsLink}{tools.map(tool=>navLink(tool,false))}</div></>}
-    <div hidden={tab!=="xray"}><Xray locale={hi?"hi-IN":"en-IN"} target={tab==="xray"?contentLanguage:null} t={t} record={(id,value)=>mutate(st=>({...st,savings:{...st.savings,[id]:value}}))}/></div>
-    {tab==="split"&&<Split entries={data.state.entries} initialExpense={splitExpense} t={t}/>}
     {panel&&!budget&&<WorkspacePanel title={panelTitle} view={panel.kind} close={closePanel} t={t}>
+      {panel.kind==="tools"&&<ToolsLauncher items={tools} openPanel={launchTool} t={t}/>}
+      {panel.kind==="split"&&<Split entries={data.state.entries} initialExpense={panel.id} t={t}/>}
+      {panel.kind==="xray"&&<Xray locale={hi?"hi-IN":"en-IN"} target={contentLanguage} t={t} record={(id,value)=>mutate(st=>({...st,savings:{...st.savings,[id]:value}}))}/>}
       {panel.kind==="assistant"&&<Assistant personality={personality} language={hi?"hi-IN":"en-IN"} target={contentLanguage} snapshot={assistantSnapshot} summary={data.summary} hasBudget={hasBudget} autoBrief={panel.autoBrief} subject={panel.subject}
         openBudget={()=>{closePanel();openBudget();}} onPersonality={next=>preference(hi,next)} onAction={assistantAction} mode={mode} openAccess={()=>{closePanel();openAccess();}} t={t}
         recordProposal={proposal=>updateProposals(items=>[proposal,...items])} resolveProposal={resolveProposal}/>}

@@ -27,7 +27,6 @@ export default function BillCheck({record, locale, target, t}) {
 
   return (
     <div className="xray">
-      <h1>{t("Bill Check","बिल जाँच")}</h1>
       <ActivaScan honda={honda} onStart={()=>openDemo(null)} showResult={index===null} record={record} locale={locale} target={target} t={t}>
         {preview.demos.map(({ document }, i) => (
           <button key={document.id} type="button" aria-pressed={i === index} onClick={() => openDemo(i)}>{document.title} · {t("sample","नमूना")}</button>

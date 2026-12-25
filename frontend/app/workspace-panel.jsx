@@ -23,7 +23,7 @@ export default function WorkspacePanel({title,view,close,t,children}) {
     dialog.current.scrollTop=0;
     heading.current.focus({preventScroll:true});
   },[view]);
-  return <dialog className="workspace-panel" ref={dialog} aria-labelledby="workspace-panel-title" onCancel={event=>{event.preventDefault();close();}}>
+  return <dialog className="workspace-panel" data-view={view} ref={dialog} aria-labelledby="workspace-panel-title" onCancel={event=>{event.preventDefault();close();}}>
     <header className="section-title workspace-panel-header">
       <h2 id="workspace-panel-title" ref={heading} tabIndex={-1}>{title}</h2>
       <button type="button" className="square" onClick={close} aria-label={t("Close panel","पैनल बंद करें")}><Icon name="close"/></button>
