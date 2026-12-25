@@ -5,7 +5,7 @@ import {api,money} from "./ui";
 export function Comparison({analysis,t}) {
   const [adjusted, setAdjusted] = useState(true);
   return <section className="panel comparison"><div><small>{adjusted ? t("Proposed payment","प्रस्तावित भुगतान") : t("Original quote","मूल अनुमान")}</small><h2>{adjusted && analysis.original_paise !== analysis.proposed_paise && <del>{money(analysis.original_paise)} </del>}{money(adjusted ? analysis.proposed_paise : analysis.original_paise)}</h2>
-    <span>{analysis.estimate_reduction_percent}% {t("potential savings","संभावित बचत")}</span></div>
+    <span className="pill green">{analysis.estimate_reduction_percent}% {t("potential savings","संभावित बचत")}</span></div>
     <button aria-pressed={adjusted} onClick={()=>setAdjusted(!adjusted)}>{t("Apply savings","बचत लागू करें")}</button></section>;
 }
 export function Payment({id,analysis,record,t}) {

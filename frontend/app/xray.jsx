@@ -38,10 +38,9 @@ export default function Xray({record, locale, target, t}) {
           </div>
         ))}
       </nav>
+      {!scanActive && analysis.findings && <Comparison key={doc.id} analysis={analysis} t={t}/>}
       {index === 0 && <ActivaScan honda={honda} onActive={setScanActive} record={record} locale={locale} target={target} t={t} />}
       {!scanActive && (analysis.findings ? (
-        <>
-          <Comparison key={doc.id} analysis={analysis} t={t}/>
           <section className="panel">
             {doc.lines.map((row, i) => (
               <div key={row.id} className="item">
@@ -51,6 +50,7 @@ export default function Xray({record, locale, target, t}) {
                 ) : <span>{money(row.line_paise)}</span>}
                 {row.id === "grip" && inspect && (
                   <section id="grip-evidence" className="evidence">
+                    <h3>{t("The Tap · price evidence","द टैप · कीमत का प्रमाण")}</h3>
                     <img src="/evidence/activa-grip-crop.png" alt="Highlighted handwritten grip cover row charging ₹154 in the synthetic estimate" />
                     <a href={honda.source} target="_blank" rel="noreferrer"><strong>{money(honda.max_paise)} published MRP</strong> · Honda</a>
                     <small>Part {honda.part_number} · {honda.fitment}</small>
@@ -60,7 +60,6 @@ export default function Xray({record, locale, target, t}) {
               </div>
             ))}
           </section>
-        </>
       ) : (
         <section className="panel">
           <h2>{money(analysis.deposit_paise)} refundable deposit</h2>

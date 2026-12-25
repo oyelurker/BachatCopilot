@@ -159,6 +159,7 @@ export default function ActivaScan({ honda, onActive, record, locale, target, t 
             <div><strong>{line.description}</strong><small>{finding.reason}</small></div>
             {crop || hasReference ? <button className="amount" type="button" aria-expanded={inspect === line.id} onClick={() => setInspect(inspect === line.id ? null : line.id)}>{money(line.line_paise)}</button> : <span>{money(line.line_paise)}</span>}
             {inspect === line.id && <div className="evidence">
+              <h3>{t("The Tap · price evidence","द टैप · कीमत का प्रमाण")}</h3>
               {crop && <img src={crop} alt="Highlighted quote amount" />}
               {hasReference && <><a href={honda.source}>{money(honda.max_paise)} published MRP · Honda</a><small>Part {honda.part_number} · {honda.fitment}</small></>}
             </div>}
@@ -172,7 +173,7 @@ export default function ActivaScan({ honda, onActive, record, locale, target, t 
         </div>
         <TranslateText key={id+language+tone} text={speech} source={language} target={target||language} t={t}/>
         {language === "hi-IN" && <p lang="en-IN"><small>{scan.scripts["en-IN"][tone]}</small></p>}
-        {(scan.mode === "live" || replayAudio) && <audio key={id + language + tone} controls preload="none"
+        {(scan.mode === "live" || replayAudio) && <audio key={id + language + tone} controls preload="none" aria-label={t("Bulbul counter-offer audio","बुलबुल काउंटर-ऑफ़र ऑडियो")}
           src={replayAudio ? "/api/activa-replay/speech" : "/api/scans/" + id + "/speech?" + new URLSearchParams({ language, tone })}
           onError={() => { setAudioError(true); refresh().catch(() => {}); }}
           onLoadedData={() => refresh().catch(() => {})} onEnded={() => refresh().catch(() => {})} />}
