@@ -1,71 +1,121 @@
 # BachatCopilot
 
-[Live Demo URL — deploying Dec 26] · [90s Demo Video]
+**Sarvam Year-End Hackathon · Save More Money track**
 
-BachatCopilot is an everyday INR money copilot for budgets, voice and SMS expense logging, UPI bill splitting, and voiced finance briefings. Its Pre-Pay Bill X-Ray checks quotes before payment and links charges to evidence from a verified reference catalog, with six Sarvam products integrated across the app.
+BachatCopilot helps Indian households see how much they have left to spend, check a quote before paying, and recover friends’ shares after a split. Start with a handwritten Activa service estimate. Bill Check shows the quoted charge beside its published price reference and drafts a counter-offer you can read or hear.
+
+[Watch the 15-second checkpoint demo](docs/demo/bachatcopilot-checkpoint-2.mp4) · [Try it locally](#run-locally) · [Sarvam integrations](#sarvam-integrations) · [Indian languages](#indian-languages)
+
+![BachatCopilot Overview showing the amount available to spend, budget categories, and shortcuts for Bill Check and UPI Split](docs/demo/bachatcopilot-overview.webp)
+
+The 15-second video shows the Activa replay and how a ₹180 share goes from pending to settled. Instant Demo runs locally without an API key or Sarvam credits. The public app URL will be added after deployment.
 
 ## Try it in 60 seconds
 
-1. **Dashboard → To review → Approve.** On the seeded ledger, approve the ₹500 shift from Shopping to Food. Check the two category limits under **Category budgets → View all**.
-2. **Dashboard → Quick log → Paste SMS.** Paste `INR 245.50 debited to Swiggy via UPI` and review the extracted expense before saving. For voice, use **Record voice** with a key or **Try voice sample** without one.
-3. **Split → Custom bill → Calculate.** Enter ₹100, three names, and your payee name and UPI ID. The result shows a QR for each exact share and a **Copy for WhatsApp / UPI** button.
-4. **Assistant → Roast my spending → Switch to Hindi.** Try the Roast, Bestie, and CFO cards. Select **Play Daily Briefing** to hear the selected voice, or read the briefing preview.
-5. **X-Ray → Activa service estimate → ₹154.** Tap the grip-cover amount to see the document crop and Honda’s ₹54 MRP link. The comparison shows ₹1,154 → ₹804. Record ₹804 under **What did you pay?** to log ₹350 in confirmed savings.
+1. **Landing → Bill Check.** Open the recorded Activa scan. The highlighted Type 2 grip cover was quoted at **₹154**. The linked Honda reference is **₹54**. The replay proposes **₹804** against the **₹1,154** quote, a **₹350 potential saving**. Select **Apply savings** to prefill ₹804.00, then save an outcome only after entering what you actually paid.
+2. **Overview → Split with UPI.** Enter ₹360 and two names, then select **Calculate shares**. Choose your own share and select **Track these shares**. Open **Who owes me → Draft reminder** to preview a ₹180 reminder. Try **Mark settled** and **Undo**. The pending balance changes independently of the original expense and ₹ left to spend.
+3. **Overview → Log expense.** Select **Try voice sample** to review a sample expense, or paste ₹245.50 debited to Swiggy via UPI. Check the amount and category before saving. The Overview updates when you save.
 
-## Built on 6 Sarvam Products
+| Access mode | What you can try |
+| --- | --- |
+| **Instant Demo** | Sample budget and ledger, Activa replay, voice sample, UPI split calculations, local share tracking, and English or Hindi reminder templates. |
+| **Access Code** | Server-key live quote upload, voice transcription, Assistant, translation, and generated speech. For the reminder smoke run, split ₹2,469.12 between two people, track the other share, choose Hindi, then use **Translate with Sarvam** and **Listen**. |
+| **Bring Your Own Key (BYOK)** | Use your own Sarvam key for existing live scans, voice logging, Assistant, translations, and playback in the current browser session. |
 
-| Product | Model / API | Exact file path(s) | Role in app |
-| --- | --- | --- | --- |
-| Document AI | `client.doc_ai.extract` | [backend/app/sarvam/extract.py](backend/app/sarvam/extract.py), [backend/app/sarvam/evidence.py](backend/app/sarvam/evidence.py) | Extracts quote fields and locates document evidence for X-Ray. |
-| Sarvam Prism | `sarvam-prism` via `client.decisions.create` | [backend/app/sarvam/prism.py](backend/app/sarvam/prism.py) | Classifies quoted work as necessary, elective, or unclear. |
-| Sarvam 105B | `sarvam-105b` via `client.chat.completions_v2` | [backend/app/sarvam/llm.py](backend/app/sarvam/llm.py), [backend/bachatcopilot/assistant.py](backend/bachatcopilot/assistant.py) | Maps quote labels, structures spoken expenses, and drafts budget chat replies and proposals. |
-| Saaras v4 | `saaras:v4` in `codemix` mode | [backend/bachatcopilot/assistant.py](backend/bachatcopilot/assistant.py) | Transcribes Quick Log and Assistant recordings. |
-| Bulbul v4 Flash | `bulbul:v4-flash` via `client.text_to_speech.convert_stream` | [backend/app/sarvam/tts.py](backend/app/sarvam/tts.py), [backend/app/sarvam/scans.py](backend/app/sarvam/scans.py), [backend/bachatcopilot/assistant.py](backend/bachatcopilot/assistant.py) | Streams counter-offers, assistant replies, and personality briefings. |
-| Sarvam Translate | `mayura:v1` via `client.text.translate` | [backend/bachatcopilot/translation.py](backend/bachatcopilot/translation.py), [frontend/app/translate.jsx](frontend/app/translate.jsx) | Translates replies, explanations, and scripts across English, Hindi, Telugu, Tamil, Marathi, and Bengali. |
+## Sarvam integrations
 
-```text
-Upload / record / paste -> FastAPI -> Sarvam extraction when needed -> Python validation and paise math -> browser ledger / QR / spoken response
-```
+Six Sarvam products are wired to app actions. The Activa replay shows saved results from a live scan. The automated tests use fixtures or provider mocks.
 
-## Why AI Never Touches the Math
-
-Python validates extracted amounts, reconciles quote totals, and computes spend pace, savings, budgets, and splits in integer paise. A model can propose a change. Python checks the current limits again when the user approves it.
-
-| Check | Integer-paise calculation | Result |
+| Sarvam product | User action and result | Model, API, and code |
 | --- | --- | --- |
-| Activa grip cover | `15,400 - 5,400 = 10,000` | ₹154 quote, ₹54 verified MRP, ₹100 reduction |
-| Activa revised quote | `115,400 - 10,000 - 25,000 = 80,400` | ₹1,154 → ₹804 after removing ₹250 in optional polish. The ₹100 unexplained charge stays in the quote. |
-| UPI split of ₹100 among three friends | `3,334 + 3,333 + 3,333 = 10,000` | ₹33.34, ₹33.33, and ₹33.33. Each QR encodes its exact share. |
+| **Document AI** | **Bill Check → Send quote to Sarvam.** Extracts descriptions, quantities, amounts, and field coordinates from an Activa PDF or photo. Low-confidence or inconsistent totals go to review. | [Document AI extraction](backend/app/sarvam/extract.py) · [Evidence crops](backend/app/sarvam/evidence.py) · [Scan API](backend/app/sarvam/scans.py) |
+| **Sarvam Prism** | **Bill Check → Quote breakdown.** Classifies charge rows and supplies probabilities. Python eligibility rules determine whether a row may be removed from the proposed payment. | sarvam-prism · [Prism request and threshold](backend/app/sarvam/prism.py) |
+| **Sarvam 105B** | **Quick Log** structures a voice transcript as an expense. **Bill Check** maps quote labels and drafts counter-offer openers. **Assistant** answers about the monthly budget and can propose changes for review. | sarvam-105b · [Structured chat completion](backend/app/sarvam/llm.py) · [Assistant and voice expense routes](backend/bachatcopilot/assistant.py) |
+| **Saaras** | **Quick Log → Record for Sarvam** and **Assistant → Ask by voice.** Transcribes up to 30 seconds of browser-recorded speech in code-mixed mode. The user can review the result before saving or sending. | saaras:v4, codemix · [Speech-to-text route](backend/bachatcopilot/assistant.py) · [Browser recorder](frontend/app/voice.jsx) |
+| **Bulbul** | **Bill Check**, **Assistant**, and **Who owes me → Listen.** Speaks counter-offers, budget replies, and payment nudges on demand. Reminder speech excludes the UPI URI. | bulbul:v4-flash and bulbul:v3 for selected reminder languages · [Audio streaming](backend/app/sarvam/tts.py) · [Reminder speech route](backend/bachatcopilot/reminders.py) |
+| **Mayura / Sarvam Translate** | **Translate with Sarvam.** Translates selected explanations, Assistant replies, and reminder wording. The reminder’s name, ₹ amount, and UPI link are assembled outside the model. | mayura:v1 · [Translation and placeholder checks](backend/bachatcopilot/translation.py) · [Reminder templates and routes](backend/bachatcopilot/reminders.py) |
 
-Reproduce the figures from the [Activa fixture](fixtures/activa-service.json), [verified reference catalog](corpus/two_wheeler.json), [bill engine](backend/bachatcopilot/bills.py), and [split implementation](backend/bachatcopilot/finance.py). **Pytest: 111 passed.**
+### A real Access Code smoke test
 
-## Privacy, Offline Mode & Limits
+- Mayura returned Hindi on demand, and the UI rendered **आपका हिस्सा: ₹1,234.56**. The WhatsApp draft carried an amount-bound UPI link for ₹1,234.56.
+- Bulbul played back the Hindi reminder in the browser. The speech request contained ₹1,234.56 and excluded the UPI link.
+- The provider trace showed **zero outbound Sarvam requests** during Access Code entry, deep linking, refresh, or reminder drafting. The two provider requests followed **Translate with Sarvam** and **Listen**.
+- The Activa replay’s **Under the Hood** panel shows saved stage timing and available decisions. [Recorded result](fixtures/replays/activa-service.json) · [Recorded Bulbul audio](fixtures/replays/activa-service.mp3)
 
-- No bank login or account connection. The ledger, budget decisions, savings, and preferences live in browser `localStorage`. The app sends a snapshot to FastAPI for calculations. The Sarvam key stays in the backend environment.
-- Live mode sends recordings for transcription, uploaded estimates for extraction, chat messages with computed budget figures for replies, and selected text for translation. UPI QR codes encode the supplied payee details and amount. A UPI app handles payment approval.
-- With no key, run both local services to use the seeded ledger, SMS paste, bill splits, X-Ray fixtures and replay, voice samples, and deterministic Assistant commands and briefings. Translation retains the source text. Offline speech depends on an installed device voice.
-- Web SMS logging is paste-based. Android packaging and automatic SMS intake are outside the current web build. OEM price comparisons apply only to supported matches in the verified reference catalog. The recurring card reports detected charges already logged this month.
+## Indian languages
 
-## Quickstart & Verification
+The interface has **English and Hindi**. Mayura provides **five Indian-language targets** for selected text and Access Code reminders. Translation coverage below describes the available feature controls. The real Access Code smoke test above exercised Hindi.
 
-Use Python 3.11+ and Node.js 20.9+. From the repository root in PowerShell:
+| Language | Locale | Available in the app |
+| --- | --- | --- |
+| Hindi / हिन्दी | hi-IN | Workspace UI, sample counter-offers and reminder text, live Mayura translation, and Bulbul speech. |
+| Telugu / తెలుగు | te-IN | On-demand Mayura text translation and Access Code reminders. |
+| Tamil / தமிழ் | ta-IN | On-demand Mayura text translation and Access Code reminders. |
+| Marathi / मराठी | mr-IN | On-demand Mayura text translation and Access Code reminders. |
+| Bengali / Bangla / বাংলা | bn-IN | On-demand Mayura text translation and Access Code reminders. |
 
-```powershell
-Get-Content .env.example
+**How to find them:** Open an explanation or Assistant answer and use its translation selector. For payment nudges, open **Who owes me → Draft reminder → Reminder language** with Access Code. [UI language options](frontend/app/translate.jsx) · [Backend locale validation](backend/bachatcopilot/translation.py)
+
+## How the numbers stay exact
+
+| Example | Deterministic check |
+| --- | --- |
+| **Activa service quote** | ₹1,154 − ₹100 grip-cover difference − ₹250 optional polish = **₹804 proposed**. The ₹100 unresolved charge stays in the quote. |
+| **₹100 split among three people** | 3,334 + 3,333 + 3,333 = 10,000 paise. Each UPI URI uses its exact share. |
+| **Translated ₹1,234.56 reminder** | The app verifies template placeholders through each translation hop, inserts the formatted amount, then appends the UPI URI to the share text. Unsafe translation returns the intact source reminder. |
+
+[Activa fixture](fixtures/activa-service.json) · [Honda reference catalog](corpus/two_wheeler.json) · [Bill arithmetic](backend/bachatcopilot/bills.py) · [Ledger and split arithmetic](backend/bachatcopilot/finance.py)
+
+~~~mermaid
+flowchart LR
+    UI["Next.js workspace"] --> API["FastAPI"]
+    API --> Read["Document AI or Saaras"]
+    Read --> Review["Review and validation"]
+    API --> Assess["Prism and Sarvam 105B"]
+    Assess --> Review
+    API --> Money["Python integer-paise calculations"]
+    Review --> Money
+    Money --> UI
+    UI --> Share["Browser ledger and share tracker"]
+    API --> Voice["Mayura and Bulbul on request"]
+    Voice --> UI
+~~~
+
+## Privacy and scope
+
+- The ledger, savings, budget preferences, and tracked shares are saved in the browser. FastAPI receives the fields needed for calculations. Sample and personal workspaces use separate storage.
+- Live Sarvam requests follow explicit actions. The Access Code selects the server’s key. BYOK forwards the user’s key for the browser session. The app has no bank login. UPI and WhatsApp handoffs let the user approve payments or send messages in those apps.
+- The live quote pipeline is scoped to Activa estimates and supported reference matches. SMS logging accepts pasted text. Settling a share is a manual tracker action.
+- In Instant Demo the app uses local calculations, synthetic fixtures, or a recorded replay. Text stays available when a live translation or speech request fails.
+
+## Run locally
+
+Requirements: Python 3.11 or later, Node.js 20.9 or later, and npm. Start FastAPI from the repository root:
+
+~~~powershell
 python -m pip install -r backend/requirements.txt -r requirements-dev.txt
-python -m pytest -q
-# Optional for live Sarvam calls. Leave unset for the offline demo.
-# $env:SARVAM_API_KEY = "<your key>"
 python -m uvicorn bachatcopilot.api:app --app-dir backend --host 127.0.0.1 --port 8000
-```
+~~~
 
-In a second terminal, from the repository root:
+In a second terminal:
 
-```powershell
+~~~powershell
 cd frontend
 npm ci
-npm run build
 npm run dev
-```
+~~~
 
-Open [localhost:3000](http://localhost:3000). The API health check is [GET /health](http://127.0.0.1:8000/health), and the frontend proxies `/api/*` to the local backend by default. The [environment template](.env.example) is a reference. The backend reads the process environment. To serve the production build locally, use `npm run start -- --hostname 127.0.0.1 --port 3000` in place of `npm run dev`.
+Open [localhost:3000](http://localhost:3000) and choose **Try instant demo**. The frontend forwards API calls to FastAPI on port 8000 by default. For Access Code testing, set SARVAM_API_KEY and APP_ACCESS_CODE in the backend process environment before starting it. [Environment template](.env.example)
+
+### Verification
+
+The current build passed **129 pytest cases**, **2 tracker tests**, and the Next.js production build. The original 118 pytest cases were retained. New cases cover payment placeholders, duplicate tracking, and repeat settlement.
+
+~~~powershell
+python -m pytest -q
+node --test frontend/app/share-state.test.mjs
+cd frontend
+npm run build
+~~~
+
+[Access and replay tests](backend/tests/test_access.py) · [Sarvam pipeline tests](backend/tests/test_sarvam_pipeline.py) · [Reminder placeholder tests](backend/tests/test_reminder_guard.py) · [Share tracker tests](frontend/app/share-state.test.mjs)
