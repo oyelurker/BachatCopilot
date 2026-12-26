@@ -19,7 +19,7 @@ export function Trend({s,hasBudget=true,t}) {
   </div>;
 }
 
-function BalanceTrend({summary,hasBudget,t}) {
+export function BalanceTrend({summary,hasBudget,t}) {
   const values=summary.daily.map(amount=>hasBudget?summary.budget-amount:amount);
   const min=Math.min(...values);
   const max=Math.max(...values);

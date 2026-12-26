@@ -5,10 +5,10 @@ export function access() {
   catch { return {}; }
 }
 
-export function enter(mode, value = "") {
+export function enter(mode, value = "", section = "") {
   sessionStorage.setItem(storage, JSON.stringify({mode, value}));
   if (location.pathname === "/app") location.reload();
-  else location.assign("/app");
+  else location.assign(section ? "/app#" + encodeURIComponent(section) : "/app");
 }
 
 export function request(path, options = {}) {

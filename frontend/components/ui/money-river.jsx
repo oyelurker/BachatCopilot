@@ -60,7 +60,7 @@ function RiverDiagram({sources,destinations,total,t}) {
     const center=row.y+row.h/2;
     const dimmed=hover?.input===input&&hover.id!==row.id;
     return <g key={`${input?"source":"destination"}-${row.id}`} onPointerEnter={()=>setHover({id:row.id,input})} opacity={dimmed ? .35 : 1}>
-      <title>{row.label} · {money(row.value)}</title>
+      <title>{`${row.label} · ${money(row.value)}`}</title>
       <path d={input?ribbon(x+10,row.y,490,middle+row.pooledY,row.h):ribbon(500,middle+row.pooledY,x,row.y,row.h)} fill={row.color} opacity=".33"/>
       <rect x={x} y={row.y} width="10" height={row.h} rx="5" fill={row.color}/>
       {Math.abs(center-row.labelY)>4&&<path d={`M${nodeEdge} ${center}L${labelEdge} ${row.labelY}`} fill="none" stroke={row.color} strokeOpacity=".68" strokeWidth=".8"/>}
@@ -112,7 +112,7 @@ export default function MoneyRiver({entries,income,history,today,t,locale,close,
         <div className="river-periods" role="group" aria-label={t("Cash-flow period","आय और खर्च की अवधि")}>
           {periods.map(([id,en,hi])=><button key={id} aria-pressed={id===period} onClick={()=>setPeriod(id)}>{t(en,hi)}</button>)}
         </div>
-        <button className="square river-close" onClick={close} aria-label={t("Close money flow","पैसे का प्रवाह बंद करें")}><Icon name="close" size={16}/></button>
+        {close&&<button className="square river-close" onClick={close} aria-label={t("Close money flow","पैसे का प्रवाह बंद करें")}><Icon name="close" size={16}/></button>}
       </div>
     </header>
     <dl className="river-totals" aria-live="polite" aria-label={range}>
