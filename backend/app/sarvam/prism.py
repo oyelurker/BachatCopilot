@@ -13,7 +13,7 @@ def classify(client, rows):
     if not items:
         return {}
     response = client.decisions.create(
-        model="sarvam-prism", state=items,
+        model="sarvam-prism", state=items, request_options={"max_retries": 0},
         questions={
             item["id"]: {"type": "choice", "instructions": f"Classify only the necessity of {item['id']}.",
                          "criteria": CRITERIA}

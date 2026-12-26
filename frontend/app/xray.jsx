@@ -9,8 +9,9 @@ import {TranslateText} from "./translate";
 
 const honda = preview.corpus.find((reference) => reference.id === "honda-grip-type2");
 
-export default function BillCheck({record, locale, target, t}) {
+export default function BillCheck({record, locale, target, t, initialReplay}) {
   const [index, select] = useState(null);
+  const [paid,setPaid]=useState("");
   const [inspect, setInspect] = useState(false);
   const [language, setLanguage] = useState(preview.config.default_script);
   useEffect(() => setLanguage(locale), [locale]);
@@ -22,12 +23,13 @@ export default function BillCheck({record, locale, target, t}) {
   function openDemo(next) {
     if (next === index) return;
     select(next);
+    setPaid("");
     setInspect(false);
   }
 
   return (
     <div className="xray">
-      <ActivaScan honda={honda} onStart={()=>openDemo(null)} showResult={index===null} record={record} locale={locale} target={target} t={t}>
+      <ActivaScan initialReplay={initialReplay} honda={honda} onStart={()=>openDemo(null)} showResult={index===null} record={record} locale={locale} target={target} t={t}>
         {preview.demos.map(({ document }, i) => (
           <button key={document.id} type="button" aria-pressed={i === index} onClick={() => openDemo(i)}>{document.title} · {t("sample","नमूना")}</button>
         ))}
@@ -64,17 +66,17 @@ export default function BillCheck({record, locale, target, t}) {
               ))}
             </section>
           )}
-          {analysis.findings && <Comparison key={doc.id} analysis={analysis} t={t}/>}
+          {analysis.findings && <Comparison key={doc.id} analysis={analysis} t={t} apply={setPaid}/>}
         </div>
         <div className="bento-stack">
             <section className="panel">
               <h2>{t("Counter-offer","काउंटर-ऑफ़र")}</h2>
               <div className="live-controls">{preview.config.languages.map(({ id, label }) => <button className="language" type="button" key={id} aria-pressed={language === id} onClick={() => setLanguage(id)}>{label}</button>)}</div>
               <details><summary>{t("Translate explanations","स्पष्टीकरण का अनुवाद")}</summary><TranslateText key={doc.id} text={explanations.join("\n")} target={target||"en-IN"} t={t} original={false}/></details>
-              <TranslateText key={doc.id+language} text={doc.scripts[language]} source={language} target={target||language} t={t}/>
+              <p lang={language}>{doc.scripts[language]}</p>
               {language !== preview.config.default_script && <small lang="en-IN">{doc.scripts["en-IN"]}</small>}
             </section>
-            {analysis.findings && <Payment key={doc.id} id={doc.id} analysis={analysis} record={record} t={t}/>}
+            {analysis.findings && <Payment key={doc.id} id={doc.id} analysis={analysis} record={record} t={t} paid={paid} setPaid={setPaid}/>}
         </div>
       </div>}
     </div>

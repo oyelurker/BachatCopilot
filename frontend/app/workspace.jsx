@@ -26,7 +26,7 @@ const tools=[
 ];
 function route(){
   const id=location.hash.slice(1) || location.pathname.slice(1);
-  return id==="briefing" || id==="tools" || tabs.some(tab=>tab[0]===id) || tools.some(tool=>tool.id===id)?id:"dashboard";
+  return id==="briefing" || id==="xray-replay" || id==="tools" || tabs.some(tab=>tab[0]===id) || tools.some(tool=>tool.id===id)?id:"dashboard";
 }
 function current(key){
   const raw=localStorage.getItem(key);
@@ -91,8 +91,8 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
     let canceled=false;
     function navigate(event) {
       const next=route();
-      if (next==="briefing" || next==="tools" || tools.some(tool=>tool.id===next)) {
-        setPanel({kind:next==="briefing"?"assistant":next,autoBrief:next==="briefing",routeLink:true});
+      if (next==="briefing" || next==="xray-replay" || next==="tools" || tools.some(tool=>tool.id===next)) {
+        setPanel({kind:next==="briefing"?"assistant":next==="xray-replay"?"xray":next,autoBrief:next==="briefing",replay:next==="xray-replay",routeLink:true});
         return;
       }
       setPanel(null);
@@ -119,7 +119,7 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
           if (!canceled) {
             localStorage.setItem(key,JSON.stringify(fresh));
             setData(fresh);
-            if (!sample && (startBudget || !fresh.setupDeferred) && !state.budgets?.[month]) setBudget({onboarding:true});
+            if (route()!=="xray-replay" && !sample && (startBudget || !fresh.setupDeferred) && !state.budgets?.[month]) setBudget({onboarding:true});
           }
         });
       }catch(err){if(!canceled)setError(err.message)}finally{if(!canceled)setBusy(false)}
@@ -175,6 +175,17 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
     await locked(key,()=>{
       const existing=current(key)||data;
       const next={...existing,proposals:update(existing.proposals||[])};
+      localStorage.setItem(key,JSON.stringify(next));
+      setData(next);
+    });
+  }
+  async function updateSplits(update) {
+    await locked(key,()=>{
+      const existing=current(key)||data;
+      const splits=existing.splits||[];
+      const updated=update(splits);
+      if(updated===splits) return;
+      const next={...existing,splits:updated};
       localStorage.setItem(key,JSON.stringify(next));
       setData(next);
     });
@@ -292,8 +303,8 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
     {tab==="budgets"&&<Budgets summary={data.summary} t={t} hi={hi} hasBudget={hasBudget} openBudget={openBudget} onCategory={openCategory} openAssistant={openAssistant}/>}
     {panel&&!budget&&<WorkspacePanel title={panelTitle} view={panel.kind} close={closePanel} t={t}>
       {panel.kind==="tools"&&<ToolsLauncher items={tools} openPanel={launchTool} t={t}/>}
-      {panel.kind==="split"&&<Split entries={data.state.entries} initialExpense={panel.id} t={t}/>}
-      {panel.kind==="xray"&&<Xray locale={hi?"hi-IN":"en-IN"} target={contentLanguage} t={t} record={(id,value)=>mutate(st=>({...st,savings:{...st.savings,[id]:value}}))}/>}
+      {panel.kind==="split"&&<Split key={panel.id||"split"} entries={data.state.entries} initialExpense={panel.id} splits={data.splits||[]} updateSplits={updateSplits} mode={mode} locale={hi?"hi-IN":"en-IN"} t={t}/>}
+      {panel.kind==="xray"&&<Xray key={String(Boolean(panel.replay))} initialReplay={panel.replay} locale={hi?"hi-IN":"en-IN"} target={contentLanguage} t={t} record={(id,value)=>mutate(st=>({...st,savings:{...st.savings,[id]:value}}))}/>}
       {panel.kind==="assistant"&&<Assistant personality={personality} language={hi?"hi-IN":"en-IN"} target={contentLanguage} snapshot={assistantSnapshot} summary={data.summary} hasBudget={hasBudget} autoBrief={panel.autoBrief} subject={panel.subject}
         openBudget={()=>{closePanel();openBudget();}} onPersonality={next=>preference(hi,next)} onAction={assistantAction} mode={mode} openAccess={()=>{closePanel();openAccess();}} t={t}
         recordProposal={proposal=>updateProposals(items=>[proposal,...items])} resolveProposal={resolveProposal}/>}

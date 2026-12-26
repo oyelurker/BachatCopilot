@@ -84,7 +84,7 @@ export default function Voice({purpose,onResult,t,disabled,mode,openAccess}){
         if(alive.current){setPhase("");setError(t("Recording failed.","रिकॉर्डिंग विफल रही।"))}
       };
       recorder.start();
-      const timer=setTimeout(stop,20000);
+      const timer=setTimeout(stop,30000);
       recording.current={stop};
       setPhase("recording");
     }catch{
@@ -99,11 +99,12 @@ export default function Voice({purpose,onResult,t,disabled,mode,openAccess}){
   }[accessIssue];
   return <div className="voice-input">
     <div className="voice-buttons"><button type="button" disabled={disabled||phase==="permission"||phase==="upload"} onClick={demo||accessIssue?openAccess:start}>
-      <Icon name="mic"/>{demo?t("Enable voice recording","आवाज़ रिकॉर्डिंग चालू करें"):accessIssue?t("Check voice access","आवाज़ की पहुँच जाँचें"):phase==="recording"?t("Stop recording","रिकॉर्डिंग रोकें"):t("Record voice","आवाज़ रिकॉर्ड करें")}</button>
+      <Icon name="mic"/>{demo?t("Enable voice recording","आवाज़ रिकॉर्डिंग चालू करें"):accessIssue?t("Check voice access","आवाज़ की पहुँच जाँचें"):phase==="recording"?t("Stop recording","रिकॉर्डिंग रोकें"):t("Record for Sarvam","Sarvam के लिए रिकॉर्ड करें")}</button>
       <button type="button" disabled={disabled||Boolean(phase)} onClick={()=>upload(null,null,true)}>{t("Try voice sample","आवाज़ का नमूना")}</button></div>
+    {!demo&&<small>Recording sends your audio to Sarvam when you stop, up to 30 seconds.</small>}
     {demo&&<small>{t("Live transcription requires a Sarvam access code or your own API key.","लाइव ट्रांसक्रिप्शन के लिए Sarvam एक्सेस कोड या आपकी API कुंजी चाहिए।")}</small>}
     {accessMessage&&<p role="alert">{accessMessage}</p>}
-    {phase&&<small role="status">{phase==="recording"?t("Recording · up to 20 seconds","रिकॉर्डिंग · अधिकतम 20 सेकंड"):phase==="upload"?t("Transcribing…","लिख रहे हैं…"):t("Waiting for microphone…","माइक की अनुमति चाहिए…")}</small>}
+    {phase&&<small role="status">{phase==="recording"?t("Recording · up to 30 seconds","रिकॉर्डिंग · अधिकतम 30 सेकंड"):phase==="upload"?t("Transcribing…","लिख रहे हैं…"):t("Waiting for microphone…","माइक की अनुमति चाहिए…")}</small>}
     {error&&<p role="alert">{error}</p>}
   </div>;
 }

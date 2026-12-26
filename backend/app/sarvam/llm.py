@@ -17,7 +17,7 @@ ELECTIVE = re.compile(r"\b(?:elective|optional)\b", re.I)
 def complete(client, name, prompt, properties, max_tokens):
     response = client.chat.completions_v2(
         model="sarvam-105b", messages=[{"role": "user", "content": prompt}],
-        reasoning_effort=None, max_tokens=max_tokens,
+        reasoning_effort=None, max_tokens=max_tokens, request_options={"max_retries": 0},
         response_format={"type": "json_schema", "json_schema": {
             "name": name, "strict": True, "schema": {
                 "type": "object", "properties": properties,

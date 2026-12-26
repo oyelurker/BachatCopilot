@@ -120,15 +120,21 @@ async def assess(scan, client):
     started = time.perf_counter()
     try:
         await asyncio.to_thread(map_rows, client, bill["lines"])
-    except Exception:
+    except Exception as exc:
         trace["mapping_fallback"] = True
+        if getattr(exc, "status_code", None) in (402, 429):
+            evaluate(scan)
+            return
     trace["mapping_ms"] = elapsed(started)
     started = time.perf_counter()
     try:
         decisions = await asyncio.to_thread(classify, client, bill["lines"])
-    except Exception:
+    except Exception as exc:
         decisions = {}
         trace["prism_unavailable"] = True
+        if getattr(exc, "status_code", None) in (402, 429):
+            evaluate(scan)
+            return
     trace.update(prism_ms=elapsed(started), prism=decisions)
     for row in bill["lines"]:
         row["optional_confirmed"] = (
@@ -149,7 +155,7 @@ def check_upload(payload, content_type):
     try:
         if content_type == "application/pdf":
             if not 1 <= len(PdfReader(io.BytesIO(payload)).pages) <= 3:
-                raise ValueError()
+                raise HTTPException(422, "Upload a PDF with 1–3 pages. Split longer documents before uploading.")
         else:
             with Image.open(io.BytesIO(payload)) as image:
                 if image.format != {"image/png": "PNG", "image/jpeg": "JPEG"}[content_type]:
@@ -157,6 +163,8 @@ def check_upload(payload, content_type):
                 if image.width * image.height > 20_000_000:
                     raise ValueError()
                 image.verify()
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(422, "Use a valid PDF of up to three pages or a JPEG/PNG up to 20 megapixels.") from exc
 

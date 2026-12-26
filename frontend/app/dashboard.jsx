@@ -89,7 +89,7 @@ export default function Home({data,t,hi,busy,hasBudget,openBudget,openAssistant,
       <AssistantLauncher t={t} open={openAssistant}/>
     </div>
     <div className="sixpence-grid">
-    <BudgetOverview summary={s} hasBudget={hasBudget} month={month} t={t} openBudget={openBudget} openIncome={onIncome} openLog={openLog}/>
+    <BudgetOverview summary={s} hasBudget={hasBudget} month={month} t={t} openBudget={openBudget} openLog={openLog}/>
     {!sampleReview&&review}
     <BudgetCards rows={s.categories} hasBudget={hasBudget} hi={hi} t={t} openBudget={openBudget} onCategory={onCategory}/>
     <MoneyFlow months={flow} t={t} onIncome={onIncome} riverOpen={riverOpen} riverTrigger={riverTrigger} onRiver={()=>setRiverOpen(value=>!value)}/>
@@ -111,7 +111,6 @@ export default function Home({data,t,hi,busy,hasBudget,openBudget,openAssistant,
     {sampleReview&&review}
     </div>
     <div className="sixpence-shortcuts">
-      <a href="#xray"><Icon name="scan"/>{t("Check a bill","बिल जाँचें")}</a>
       <button onClick={openBriefing} aria-haspopup="dialog"><Icon name="play"/>{t("Play daily briefing","दैनिक सार सुनें")}</button>
     </div>
   </div>;

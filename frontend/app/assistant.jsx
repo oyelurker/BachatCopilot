@@ -8,7 +8,7 @@ import {BudgetChange} from "./budget-review";
 
 const personalities = ["CFO","Bestie","Roast"];
 
-function Speech({result,language,t,autoplay=false}){
+function Speech({result,language,t}){
   const audio=useRef(null);
   const [failed,setFailed]=useState(false);
   const [trace,setTrace]=useState(null);
@@ -16,11 +16,7 @@ function Speech({result,language,t,autoplay=false}){
   const [playing,setPlaying]=useState(false);
   const [loading,setLoading]=useState(false);
   const path=result.speech_id?"assistant/speech/"+result.speech_id:null;
-  useEffect(()=>{
-    if(autoplay && audio.current) audio.current.play().catch(()=>{});
-    if(autoplay && !path) localSpeech();
-    return ()=>window.speechSynthesis?.cancel();
-  },[autoplay,path]);
+  useEffect(()=>()=>window.speechSynthesis?.cancel(),[]);
   useEffect(()=>{
     if(!path||(!loading&&!playing&&!audio.current?.played.length&&!failed)) return;
     let cancelled=false;
@@ -46,7 +42,7 @@ function Speech({result,language,t,autoplay=false}){
     engine.cancel();engine.speak(utterance);setStatus("");
   }
   return <div className="assistant-speech">
-    {path&&!failed?<ProtectedAudio key={path} autoplay={autoplay} playerRef={audio} aria-label={t("Play response","जवाब सुनें")} controls preload="none" src={"/api/"+path} onLoadStart={()=>setLoading(true)} onWaiting={()=>setLoading(true)} onCanPlay={()=>setLoading(false)} onPlaying={()=>{setLoading(false);setPlaying(true)}} onPause={()=>{setPlaying(false);setLoading(false)}} onEnded={()=>setPlaying(false)} onError={()=>{setLoading(false);setPlaying(false);setFailed(true)}}/>:<button type="button" onClick={localSpeech}><Icon name="play" size={14}/>{t("Play with device voice","डिवाइस की आवाज़ में सुनें")}</button>}
+    {path&&!failed?<ProtectedAudio key={path} playerRef={audio} aria-label={t("Play response","जवाब सुनें")} controls preload="none" src={"/api/"+path} onLoadStart={()=>setLoading(true)} onWaiting={()=>setLoading(true)} onCanPlay={()=>setLoading(false)} onPlaying={()=>{setLoading(false);setPlaying(true)}} onPause={()=>{setPlaying(false);setLoading(false)}} onEnded={()=>setPlaying(false)} onError={()=>{setLoading(false);setPlaying(false);setFailed(true)}}/>:<button type="button" onClick={localSpeech}><Icon name="play" size={14}/>{t("Play with device voice","डिवाइस की आवाज़ में सुनें")}</button>}
     {status&&<p role="status">{status}</p>}
     {(loading||playing)&&<small role="status">{loading?t("Buffering","लोड हो रहा है"):t("Playing","चल रहा है")}</small>}
     <details><summary>{t("Audio details","ऑडियो विवरण")}</summary><pre>{JSON.stringify({mode:result.mode,delivery:result.delivery,llm_ms:result.llm_ms??null,tts_ttfb_ms:trace?.ttfb_ms??null,status:trace?.status??(path?"ready":"device_voice"),total_ms:trace?.total_ms??null},null,2)}</pre></details>
@@ -73,7 +69,6 @@ export default function Assistant({personality,language,target,snapshot,summary,
   const [error,setError]=useState("");
   const [readPreview,setReadPreview]=useState(false);
   const lock=useRef(false);
-  const autoStarted=useRef(false);
   const context={ledger_snapshot:snapshot,personality:personality.toLowerCase(),language};
   const [previewError,setPreviewError]=useState("");
   useEffect(()=>{
@@ -85,13 +80,6 @@ export default function Assistant({personality,language,target,snapshot,summary,
       .catch(()=>{if(active)setPreviewError(t("Briefing preview unavailable.","सार की झलक उपलब्ध नहीं है।"))});
     return ()=>{active=false};
   },[personality,language,snapshot,hasBudget,readPreview]);
-  useEffect(()=>{
-    if (!autoBrief) autoStarted.current=false;
-    else if (hasBudget && !autoStarted.current && !lock.current) {
-      autoStarted.current=true;
-      playBrief();
-    }
-  },[autoBrief,hasBudget,busy]);
   async function request(task,work){
     if(lock.current) return;
     lock.current=true;setBusy(task);setError("");
@@ -127,8 +115,9 @@ export default function Assistant({personality,language,target,snapshot,summary,
         <div><dt>{t("Top category","सबसे बड़ा खर्च")}</dt><dd>{stats?.top_category||"—"}</dd></div>
         <div><dt>{t("Bill Check savings","बिल जाँच की बचत")}</dt><dd>{money(summary.saved)}</dd></div>
       </dl>
-      {brief ? <div aria-live="polite">{brief.result.heading&&<strong>{brief.result.heading}</strong>}<TranslateText text={brief.result.reply_text} source={brief.language} target={target||brief.language} t={t}/><Speech key={brief.id} result={brief.result} language={brief.language} t={t} autoplay/></div>
-        : <><p><button className="primary" disabled={Boolean(busy)} onClick={playBrief}><Icon name="play" size={15}/>{busy==="briefing"?t("Preparing briefing…","सार बना रहे हैं…"):t("Play daily briefing","दैनिक सार सुनें")}</button></p>
+      {mode!=="demo"&&!brief&&<small>Preparing a live briefing uses Sarvam credits.</small>}
+      {brief ? <div aria-live="polite">{brief.result.heading&&<strong>{brief.result.heading}</strong>}<TranslateText text={brief.result.reply_text} source={brief.language} target={target||brief.language} t={t}/><Speech key={brief.id} result={brief.result} language={brief.language} t={t}/></div>
+        : <><p><button className="primary" disabled={Boolean(busy)} onClick={playBrief}><Icon name="play" size={15}/>{busy==="briefing"?t("Preparing briefing…","सार बना रहे हैं…"):t("Prepare daily briefing","दैनिक सार तैयार करें")}</button></p>
           <details onToggle={event=>{if(event.currentTarget.open) setReadPreview(true);}}><summary>{t("Read preview","सार की झलक पढ़ें")}</summary><p>{preview?.reply_text||previewError||t("Loading briefing preview…","सार लोड हो रहा है…")}</p></details></>}
       </> : <><p>{t("Set a monthly budget to hear how your spending is tracking.","खर्च की स्थिति सुनने के लिए मासिक बजट तय करें।")}</p><p><button onClick={openBudget}>{t("Set monthly budget","मासिक बजट तय करें")}</button></p></>}
     </section>;
@@ -137,6 +126,7 @@ export default function Assistant({personality,language,target,snapshot,summary,
     {subject&&<p className="assistant-context"><strong>{t("Asking about","इस बारे में पूछें")} </strong>{subject.label}</p>}
     {autoBrief&&briefing}
     <section className="assistant-chat">
+      {mode!=="demo"&&<small>Sending a question shares your question and budget context with Sarvam. Generating audio sends the response text.</small>}
       {!subject&&!items.length&&<div className="prompt-chips">{(hasBudget ? ["Shift ₹500 from Shopping to Food","Roast my spending"] : ["What have I spent this month?"]).map(prompt=><button key={prompt} type="button" disabled={Boolean(busy)} onClick={()=>send(prompt)}>{prompt}</button>)}</div>}
       <div className="chat-thread" aria-live="polite">{items.map(({id,question,answer,language,status,proposal})=>{
         return <article key={id}><p className="chat-question">{question}</p><div className="chat-reply">{answer.ui_action?<p>{answer.reply_text}</p>:<TranslateText text={answer.reply_text} source={language} target={target||language} t={t}/>}

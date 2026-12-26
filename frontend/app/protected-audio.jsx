@@ -1,25 +1,40 @@
 "use client";
+
 import {useEffect,useRef,useState} from "react";
 import {request} from "./session";
 
-export default function ProtectedAudio({src, autoplay=false, playerRef, onError, ...props}) {
-  const [started,setStarted]=useState(autoplay);
+export default function ProtectedAudio({src, playerRef, onError, buttonLabel, body, ...props}) {
+  const pending=useRef(null);
+  const objectUrl=useRef("");
   const [url,setUrl]=useState("");
-  const errorRef=useRef(onError);
-  errorRef.current=onError;
-  useEffect(()=>{
-    if(!started) return;
+  const [loading,setLoading]=useState(false);
+
+  useEffect(()=>()=>{
+    pending.current?.abort();
+    if(objectUrl.current) URL.revokeObjectURL(objectUrl.current);
+  },[]);
+
+  async function play(){
+    if(pending.current) return;
     const controller=new AbortController();
-    let objectUrl;
-    request(src,{signal:controller.signal}).then(async response=>{
+    pending.current=controller;
+    setLoading(true);
+    try {
+      const options=body ? {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)} : {};
+      const response=await request(src,{...options,signal:controller.signal});
       if(!response.ok) throw Error("Audio unavailable");
       const blob=await response.blob();
       if(controller.signal.aborted) return;
-      objectUrl=URL.createObjectURL(blob);
-      setUrl(objectUrl);
-    }).catch(()=>{if(!controller.signal.aborted){setStarted(false);errorRef.current?.();}});
-    return ()=>{controller.abort();if(objectUrl)URL.revokeObjectURL(objectUrl);};
-  },[src,started]);
+      objectUrl.current=URL.createObjectURL(blob);
+      setUrl(objectUrl.current);
+    } catch {
+      if(!controller.signal.aborted) onError?.();
+    } finally {
+      if(!controller.signal.aborted) setLoading(false);
+      pending.current=null;
+    }
+  }
+
   return url?<audio {...props} ref={playerRef} src={url} autoPlay onError={onError}/>:
-    <button type="button" disabled={started} onClick={()=>setStarted(true)}>{started?"Loading audio…":props["aria-label"]}</button>;
+    <button type="button" disabled={loading} onClick={play}>{loading?"Loading audio…":buttonLabel||props["aria-label"]}</button>;
 }

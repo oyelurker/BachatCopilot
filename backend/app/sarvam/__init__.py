@@ -1,5 +1,6 @@
 import os
 from contextvars import ContextVar
+from functools import partial
 from hmac import compare_digest
 
 from sarvamai import SarvamAI
@@ -24,4 +25,10 @@ def select_key(headers):
 
 def make_client():
     key = request_key.get()
-    return SarvamAI(api_subscription_key=key, timeout=30) if key else None
+    if not key:
+        return None
+    client = SarvamAI(api_subscription_key=key, timeout=30)
+    doc_ai = getattr(client, "doc_ai", None)
+    if doc_ai is not None:
+        doc_ai.get_results = partial(doc_ai.get_results, request_options={"max_retries": 0})
+    return client

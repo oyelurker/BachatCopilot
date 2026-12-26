@@ -11,10 +11,10 @@ export function enter(mode, value = "", section = "") {
   else location.assign(section ? "/app#" + encodeURIComponent(section) : "/app");
 }
 
-export function request(path, options = {}) {
+export function request(path, {offline = false, ...options} = {}) {
   const {mode, value} = access();
   const headers = new Headers(options.headers);
-  if (mode === "live") headers.set("X-Access-Code", value);
-  if (mode === "byok") headers.set("X-Sarvam-Api-Key", value);
+  if (!offline && mode === "live") headers.set("X-Access-Code", value);
+  if (!offline && mode === "byok") headers.set("X-Sarvam-Api-Key", value);
   return fetch(path, {...options, headers, cache: "no-store"});
 }

@@ -34,6 +34,7 @@ def request_extract(client, filename, payload, content_type, scan_id, language):
         return client.doc_ai.extract(
             file=[(filename, fileobj, content_type)], schema=json.dumps(BILL_SCHEMA),
             idempotency_key=scan_id, language=language, mode="basic", output_format="json",
+            request_options={"max_retries": 0},
         )
 
 
@@ -42,7 +43,7 @@ async def extract_bill(client, filename, payload, content_type, scan_id, languag
         job = await asyncio.to_thread(request_extract, client, filename, payload, content_type, scan_id, language)
         delay = 0.75
         while True:
-            status = await asyncio.to_thread(client.doc_ai.get_status, job_id=job.job_id)
+            status = await asyncio.to_thread(client.doc_ai.get_status, job_id=job.job_id, request_options={"max_retries": 0})
             if status.status in TERMINAL:
                 break
             await asyncio.sleep(delay)

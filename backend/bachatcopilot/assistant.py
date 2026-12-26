@@ -72,7 +72,7 @@ def voice_log(
     try:
         response = client.speech_to_text.transcribe(
             file=("voice." + formats[content_type], file.file, content_type),
-            model="saaras:v4", mode="codemix", keyterms=KEYTERMS,
+            model="saaras:v4", mode="codemix", keyterms=KEYTERMS, request_options={"max_retries": 0},
         )
     except Exception as exc:
         raise HTTPException(502, "Transcription is unavailable. Try again or type instead.") from exc

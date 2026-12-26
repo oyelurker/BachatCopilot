@@ -32,7 +32,7 @@ export function BalanceTrend({summary,hasBudget,t}) {
   </svg>;
 }
 
-export default function BudgetOverview({summary,hasBudget,month,t,openBudget,openIncome,openLog}) {
+export default function BudgetOverview({summary,hasBudget,month,t,openBudget,openLog}) {
   const {left,spent,budget}=summary;
   const amount=money(hasBudget ? Math.abs(left) : spent);
   const label=hasBudget
@@ -44,7 +44,7 @@ export default function BudgetOverview({summary,hasBudget,month,t,openBudget,ope
       <h2 id="overview-balance-label">{label}</h2>
       <div className="sixpence-balance-actions">
         <button onClick={openLog}><Icon name="plus" size={16}/>{t("Log expense","खर्च जोड़ें")}</button>
-        <button onClick={()=>openIncome()}><Icon name="down" size={16}/>{t("Log income","आय जोड़ें")}</button>
+        <a href="#xray"><Icon name="scan" size={16}/>{t("Check a bill","बिल जाँचें")}</a>
         <a href="#split"><Icon name="split" size={16}/>{t("Split with UPI","UPI से बाँटें")}</a>
       </div>
     </div>

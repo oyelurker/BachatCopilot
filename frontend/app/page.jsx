@@ -2,7 +2,7 @@
 
 import {useRef,useState} from "react";
 import AccessGate from "./access";
-import {enter} from "./session";
+import {access,enter} from "./session";
 import {Icon,categoryIcons,money} from "./ui";
 import {BalanceTrend} from "../components/ui/budget-overview";
 import MoneyRiver from "../components/ui/money-river";
@@ -44,6 +44,10 @@ const voices = {
   Roast: `Lunch got its ${money(lunch)}. Your Food budget still has ${foodLeft} to defend.`
 };
 const demo = () => enter("demo");
+function openBillReplay() {
+  if (access().mode) location.assign("/app#xray-replay");
+  else enter("demo","","xray-replay");
+}
 const english = value => value;
 
 function Brand() {
@@ -184,6 +188,7 @@ export default function Landing() {
         <p className="landing-intro">Log an expense in seconds. See what it does to your budget.</p>
         <div className="landing-actions">
           <button className="landing-primary" type="button" onClick={demo}>Try instant demo</button>
+          <button type="button" onClick={openBillReplay}>Bill Check <Icon name="arrow" size={16}/></button>
         </div>
       </>}><PhonePreview saved={saved}/></PhoneScrollHero>
 
