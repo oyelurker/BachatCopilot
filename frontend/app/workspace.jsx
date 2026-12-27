@@ -9,7 +9,7 @@ import SavingsGoals from "./savings-goals";
 import { changeSavingsGoals, removeMissingContributions } from "./savings-goals-state.mjs";
 import { recordSavingsCase } from "./savings-history-state.mjs";
 import {ExpenseDetail,QuickLog,Split} from "./forms";
-import Assistant from "./assistant";
+import GrokAssistantDock from "./grok-assistant-dock";
 import UniversalInput from "./universal-input";
 import BuySmart from "./buy-smart";
 import WorkspacePanel from "./workspace-panel";
@@ -32,7 +32,6 @@ const tools=[
   {id:"xray",icon:"scan",label:["Bill Check","बिल जाँच"],description:["Review a quote before paying","भुगतान से पहले अनुमान जाँचें"]},
   {id:"savings",icon:"wallet",label:["Savings history","बचत का इतिहास"],description:["Review paid invoice comparisons","भुगतान वाले बिलों की तुलना देखें"]},
   {id:"goals",icon:"leaf",label:["Savings goals","बचत के लक्ष्य"],description:["Set targets and assign payment-matched savings","लक्ष्य तय करें और पुष्ट बचत जोड़ें"]},
-  {id:"assistant",icon:"spark",label:["Voiced Assistant","आवाज़ वाला सहायक"],description:["Ask about your money or hear a briefing","अपने पैसों के बारे में पूछें या सार सुनें"]},
 ];
 const isTab = id => tabs.some(([key]) => key === id);
 const isTool = id => tools.some(tool => tool.id === id);
@@ -96,6 +95,7 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
   const [error,setError]=useState("");
   const [budget,setBudget]=useState(null);
   const [panel,setPanel]=useState(null);
+  const [dock,setDock]=useState({open:false,autoBrief:false,autoVoice:false,subject:null});
   const [retry,setRetry]=useState(0);
   const ledger=data?.state;
   const month=data?.summary.month;
@@ -105,6 +105,11 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
     let canceled=false;
     function navigate(event) {
       const next=route();
+      if (next==="briefing" || next==="assistant") {
+        setPanel(null);
+        setDock({open:true,autoBrief:next==="briefing",autoVoice:false,subject:null});
+        return;
+      }
       if (isPanelRoute(next)) {
         const previous = event?.oldURL ? new URL(event.oldURL).hash.slice(1) || "dashboard" : null;
         const origin = history.state?.workspaceTab;
@@ -113,8 +118,8 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
           setTab(previous);
           history.replaceState({...history.state, workspaceTab: previous}, "");
         }
-        setPanel({kind:next==="briefing"?"assistant":next==="xray-replay"?"xray":next,
-          autoBrief:next==="briefing",replay:next==="xray-replay",routeLink:true});
+        setPanel({kind:next==="xray-replay"?"xray":next,
+          autoBrief:false,replay:next==="xray-replay",routeLink:true});
         return;
       }
       setPanel(null);
@@ -275,10 +280,10 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
   const hasBudget=sample || Boolean(data.state.budgets?.[month]);
   const openBudget=()=>setBudget({limits:hasBudget ? Object.fromEntries(data.summary.categories.map(row=>[row.name,row.budget])) : null});
   const openLog=()=>setLog({});
-  const openAssistant=()=>launchTool("assistant");
+  const openAssistant=()=>{setPanel(null);setDock(current=>({...current,open:true,autoBrief:false,autoVoice:false}));};
   const openExpense=id=>setPanel({kind:"expense",id});
   const openCategory=name=>setPanel({kind:"category",name});
-  const openBriefing=()=>launchTool("briefing");
+  const openBriefing=()=>{setPanel(null);setDock(current=>({...current,open:true,autoBrief:true,autoVoice:false,subject:null}));};
   const openIncome=id=>setPanel({kind:"income",id});
   const openBills=id=>launchTool("bills",{id});
   const overview=data.overview||initialOverview(sample,localDay());
@@ -296,10 +301,14 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
     else history.replaceState(history.state, "", "#" + tab);
   }
   function launchTool(destination, fields = {}) {
+    if (destination === "assistant" || destination === "briefing") {
+      setPanel(null);
+      setDock(current=>({...current,open:true,autoBrief:destination==="briefing",autoVoice:false,subject:fields.subject ?? null}));
+      return;
+    }
     if (isPanelRoute(route())) history.replaceState(history.state, "", "#" + destination);
     else history.pushState({...history.state, workspaceTab: tab}, "", "#" + destination);
-    setPanel({kind: destination === "briefing" ? "assistant" : destination,
-      autoBrief: destination === "briefing", routeLink: true, ...fields});
+    setPanel({kind: destination, autoBrief: false, routeLink: true, ...fields});
   }
   function routeIntake(choice,draft) {
     if (choice==="expense" || choice==="sms") {
@@ -379,9 +388,6 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
         remove={id=>updateSavingsHistory(records=>records.filter(row=>row.id!==id))}/>}
       {panel.kind==="goals"&&<SavingsGoals state={data.savingsGoals} records={data.savingsHistory||[]} update={updateSavingsGoals}
         openHistory={()=>launchTool("savings")} t={t}/>}
-      {panel.kind==="assistant"&&<Assistant personality={personality} language={hi?"hi-IN":"en-IN"} target={contentLanguage} snapshot={assistantSnapshot} summary={data.summary} hasBudget={hasBudget} autoBrief={panel.autoBrief} subject={panel.subject}
-        openBudget={()=>{closePanel();openBudget();}} onPersonality={next=>preference(hi,next)} onAction={assistantAction} mode={mode} openAccess={()=>{closePanel();openAccess();}} t={t}
-        recordProposal={proposal=>updateProposals(items=>[proposal,...items])} resolveProposal={resolveProposal}/>}
       {selectedExpense&&<ExpenseDetail key={selectedExpense.id} row={selectedExpense} hi={hi} t={t} save={saveExpense} openAssistant={askAboutExpense} openSplit={splitFromExpense}/>}
       {(panel.kind==="income"||panel.kind==="bills")&&<OverviewRecords key={panel.kind} kind={panel.kind} records={overview[panel.kind]} initialId={panel.id} t={t} locale={hi?"hi-IN":"en-IN"} save={update=>updateOverview(panel.kind,update)}/>}
       {selectedCategory&&<div className="expense-overview"><h3>{hi?hiCategories[categories.indexOf(selectedCategory.name)]:selectedCategory.name}</h3>
@@ -395,5 +401,28 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
     </WorkspacePanel>}
     {log&&<QuickLog initialDraft={log} hi={hi} t={t} close={()=>setLog(false)} save={row=>mutate(st=>({...st,entries:[...st.entries,row]}))} mode={mode} openAccess={openAccess}/>}
     {budget&&<BudgetSetup limits={budget.limits} hi={hi} t={t} save={saveBudget} close={()=>setBudget(null)} skip={budget.onboarding?deferBudget:null}/>}
+    <GrokAssistantDock
+      open={dock.open}
+      suppressed={Boolean(panel || budget || log)}
+      autoBrief={dock.autoBrief}
+      autoVoice={dock.autoVoice}
+      subject={dock.subject}
+      personality={personality}
+      language={hi?"hi-IN":"en-IN"}
+      target={contentLanguage}
+      snapshot={assistantSnapshot}
+      summary={data.summary}
+      hasBudget={hasBudget}
+      mode={mode}
+      t={t}
+      onOpen={opts=>setDock(current=>({...current,open:true,...opts}))}
+      onClose={()=>setDock(current=>({...current,open:false,autoVoice:false}))}
+      onPersonality={next=>preference(hi,next)}
+      onAction={assistantAction}
+      openBudget={openBudget}
+      openAccess={openAccess}
+      recordProposal={proposal=>updateProposals(items=>[proposal,...items])}
+      resolveProposal={resolveProposal}
+    />
     </main></div>;
 }

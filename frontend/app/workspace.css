@@ -329,6 +329,72 @@ button.expense-row:hover, button.category-row:hover { border-color: var(--line);
     border-radius: 18px;
   }
 }
+.workspace-panel[data-view="intake"] .panel {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+.workspace-panel[data-view="intake"] form {
+  display: grid;
+  gap: 16px;
+}
+.workspace-panel[data-view="intake"] form > label {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  font-size: .88rem;
+  font-weight: 600;
+}
+.workspace-panel[data-view="intake"] textarea {
+  margin: 0;
+  padding: 12px 14px;
+}
+.workspace-panel[data-view="intake"] input[type="file"] {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--muted);
+}
+.workspace-panel[data-view="intake"] .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+}
+.workspace-panel[data-view="intake"] .panel > p {
+  margin: 0;
+}
+.workspace-panel[data-view="intake"] .panel > details {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.workspace-panel[data-view="intake"] .panel > details > summary {
+  cursor: pointer;
+  padding-block: 2px;
+}
+.workspace-panel[data-view="intake"] .voice-confirm {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+.workspace-panel[data-view="intake"] .panel > details > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.workspace-panel[data-view="intake"] .panel > details > label input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+  flex: none;
+}
+
 @media (max-width: 540px) {
   .workspace-panel-title p { display: none; }
   .workspace-shell .workspace-panel-header { align-items: center; }

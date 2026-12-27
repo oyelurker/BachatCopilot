@@ -24,7 +24,14 @@ export default function WorkspacePanel({title,description,view,close,openTools,t
     dialog.current.scrollTop=0;
     heading.current.focus({preventScroll:true});
   },[view]);
-  return <dialog className="workspace-panel" data-view={view} ref={dialog} aria-labelledby="workspace-panel-title" onCancel={event=>{event.preventDefault();close();}}>
+  function onBackdropClick(event) {
+    if (event.target !== event.currentTarget) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const inside = event.clientX >= rect.left && event.clientX <= rect.right
+      && event.clientY >= rect.top && event.clientY <= rect.bottom;
+    if (!inside) close();
+  }
+  return <dialog className="workspace-panel" data-view={view} ref={dialog} aria-labelledby="workspace-panel-title" onClick={onBackdropClick} onCancel={event=>{event.preventDefault();close();}}>
     <header className="section-title workspace-panel-header">
       <div className="workspace-panel-title">
         <h2 id="workspace-panel-title" ref={heading} tabIndex={-1}>{title}</h2>

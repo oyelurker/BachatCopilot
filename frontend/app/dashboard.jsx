@@ -88,7 +88,6 @@ export default function Home({data,t,hi,busy,hasBudget,openBudget,openAssistant,
       </div></div>
       <div className="heading-actions">
         <button type="button" onClick={openIntake}><Icon name="plus" size={16}/>{t("Universal input","सभी तरह के इनपुट")}</button>
-        <AssistantLauncher t={t} open={openAssistant}/>
       </div>
     </div>
     <div className="sixpence-grid">
@@ -120,16 +119,12 @@ export default function Home({data,t,hi,busy,hasBudget,openBudget,openAssistant,
   </div>;
 }
 
-function AssistantLauncher({t,open}) {
-  return <button className="assistant-launcher" aria-haspopup="dialog" onClick={open}><Icon name="spark" size={17}/>{t("Ask Assistant","सहायक से पूछें")}</button>;
-}
-
-export function Activity({data,hi,t,openLog,onExpense,onIncome,openAssistant}) {
+export function Activity({data,hi,t,openLog,onExpense,onIncome}) {
   const {state,summary}=data;
   const recurring=summary.recurring?.items || [];
   const rows=[...state.entries,...data.overview.income.map(row=>({...row,income:true}))];
   return <>
-    <div className="workspace-heading"><h1>{t("Transactions","लेनदेन")}</h1><div className="heading-actions"><button onClick={()=>onIncome()}>{t("Log income","आय जोड़ें")}</button><AssistantLauncher t={t} open={openAssistant}/></div></div>
+    <div className="workspace-heading"><h1>{t("Transactions","लेनदेन")}</h1><div className="heading-actions"><button onClick={()=>onIncome()}>{t("Log income","आय जोड़ें")}</button></div></div>
     <section className="card activity-screen"><h2>{t("Income and expenses","आय और खर्च")}</h2>
       {rows.length ? <ExpenseRows rows={latest(rows)} hi={hi} onExpense={onExpense} onIncome={onIncome}/> : <><p>{t("Your logged income and expenses will appear here.","दर्ज आय और खर्च यहाँ दिखेंगे।")}</p><button onClick={openLog}>{t("Log your first expense","पहला खर्च दर्ज करें")}</button></>}
     </section>
@@ -140,9 +135,9 @@ export function Activity({data,hi,t,openLog,onExpense,onIncome,openAssistant}) {
   </>;
 }
 
-export function Budgets({summary,hi,t,hasBudget,openBudget,openGoals,onCategory,openAssistant}) {
+export function Budgets({summary,hi,t,hasBudget,openBudget,openGoals,onCategory}) {
   return <>
-    <div className="workspace-heading"><h1>{t("Budgets","बजट")}</h1><div className="heading-actions"><button type="button" onClick={openGoals}><Icon name="leaf" size={16}/>{t("Savings goals","बचत के लक्ष्य")}</button><AssistantLauncher t={t} open={openAssistant}/><button className="primary" onClick={openBudget}>{hasBudget ? t("Edit budget","बजट बदलें") : t("Set monthly budget","मासिक बजट तय करें")}</button></div></div>
+    <div className="workspace-heading"><h1>{t("Budgets","बजट")}</h1><div className="heading-actions"><button type="button" onClick={openGoals}><Icon name="leaf" size={16}/>{t("Savings goals","बचत के लक्ष्य")}</button><button className="primary" onClick={openBudget}>{hasBudget ? t("Edit budget","बजट बदलें") : t("Set monthly budget","मासिक बजट तय करें")}</button></div></div>
     {hasBudget ? <section className="card budget-screen">
       <h2>{t("Monthly budget","मासिक बजट")}</h2><p className="home-amount">{money(summary.budget)}</p><p>{money(summary.spent)} {t("spent this month","इस महीने खर्च")}</p>
       <CategoryRows rows={summary.categories} hi={hi} t={t} onCategory={onCategory}/>
